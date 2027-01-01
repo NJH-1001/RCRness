@@ -31,6 +31,8 @@ No game is included, and your file is never uploaded. Any good copy works, whate
 
 ## What it does
 
+(Note: Everything that was not in the game originally should have an option to toggle it off.)
+
 - **Steady picture:** no sprite flicker, no characters made of the wrong tiles, no slowdown, and motion at 60 pictures a second. The speed and physics of the game stay as they were.
 - **Widescreen:** fit to screen, 16:9, 21:9 or 32:9, with the real street out to its ends. In the wider view people also hit, act and leave at the edges the console did not show. Off plays exactly like the console.
 - **Enemy HP bars** with names and gangs, **damage numbers** and a **combo counter**.
