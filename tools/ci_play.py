@@ -24,6 +24,8 @@ window.kill()
 window.wait()
 log = max((folder / 'diagnostics').glob('*.log'), key=lambda p: p.stat().st_mtime).read_text(errors='replace')
 print('\n'.join(line for line in log.splitlines() if any(k in line for k in ('window ready', 'controllers:', 'heartbeat', 'rror', 'display lock'))))
+if not running:
+    print('exit code', window.returncode, log[-4000:])
 assert running, 'the window closed by itself'
 assert 'game window ready' in log and 'heartbeat frame=300' in log, log[-3000:]
 assert 'SDL3 gamepad API' in log
