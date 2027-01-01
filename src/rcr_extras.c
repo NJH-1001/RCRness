@@ -123,6 +123,7 @@ static void fit_television(void)
 
 NES_MOD_CONSTRUCTOR(register_rcr_mods)
 {
+    static const CycWidescreen WIDESCREEN = { widescreen, NULL };
     if (!nes_mod_register_reset_callback(reset_mods) ||
         !nes_mod_register_activation_plugin("rcr.clean-sprites", on_clean) ||
         !nes_mod_register_activation_plugin("rcr.motion60", on_motion) ||
@@ -146,7 +147,7 @@ NES_MOD_CONSTRUCTOR(register_rcr_mods)
         !nes_mod_register_activation_plugin("rcr.cheat-coins", on_coins) ||
         !nes_mod_register_activation_plugin("rcr.cheat-grip", on_grip) ||
         !nes_mod_register_activation_plugin("rcr.cheat-pickup", on_pickup) ||
-        !cyc_widescreen_register(&(static const CycWidescreen){ widescreen, NULL }))
+        !cyc_widescreen_register(&WIDESCREEN))
         fprintf(stderr, "[RCR] could not register the mods\n");
 }
 
