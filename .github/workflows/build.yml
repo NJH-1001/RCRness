@@ -8,7 +8,7 @@ name: Setup apps
 on:
   workflow_dispatch:
   push:
-    branches: ['release/**']
+    branches: ['release/**', hd2d]
 permissions:
   contents: read
 jobs:

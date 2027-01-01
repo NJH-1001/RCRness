@@ -33,6 +33,10 @@ id = "rcr.fight"
 version = "1.0.0"
 
 [[package]]
+id = "rcr.hd2d"
+version = "1.0.0"
+
+[[package]]
 id = "rcr.picture"
 version = "1.0.0"
 

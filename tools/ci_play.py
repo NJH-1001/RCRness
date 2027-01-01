@@ -48,3 +48,5 @@ libraries = dict(os.environ)
 for key in ('LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'PATH'):
     libraries[key] = str(folder) + os.pathsep + libraries.get(key, '')
 subprocess.run([crt, folder / 'mods/packages/rcr.crt/1.0.0'], env=libraries, check=True, timeout=120)
+hd = work / 'game' / ('hd_test' + suffix)
+subprocess.run([hd, folder / 'mods/packages/rcr.hd2d/1.0.0'], env=libraries, check=True, timeout=600)

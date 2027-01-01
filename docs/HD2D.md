@@ -3,7 +3,8 @@
 This file carries the work from session to session: what was found, what was decided, how far it is, what is next. Keep it current.
 
 - **Branch:** `hd2d`. **Baseline to go back to:** tag `v0.2.2` (`31a93fe`), also the tip of `main` when this began.
-- **Status:** phase 1 (audit) is done and waits for review. **No renderer code exists yet.**
+- **Status:** phase 2. HD-2D runs in all 35 places; place 00 (CrossTown High) is described by hand, the other 34 use the automatic version. **No stereo and no VR code yet** (phases 3 and 4).
+- **Checked on software graphics only** (Mesa llvmpipe), Linux and Windows under Wine. Speed and look on real graphics cards are not verified: see section 9.
 
 Words used for how sure something is: *measured* (read out of the running game or its ROM), *compiled*, *simulated* (ran without the real hardware), *tested on hardware*. Nothing here has been tested on a PSVR2.
 
@@ -192,13 +193,85 @@ Proposed first place: **00, the street before CrossTown High.** Every new game b
 
 ## 6. Open decisions
 
-- First place: 00 as proposed?
-- The user's graphics card, to set the targets for the presets.
 - Modes B on macOS and Linux as well (planned: yes), mode C on Windows only (planned: yes).
+
+Settled: first place 00. The user has an RTX 5070; mode B must also be playable on a GTX 1060 or RX 580.
 
 ## 7. Log
 
+- **Phase 2, first version:** renderer, description files, settings, author tools. What was checked:
+  - *Game unaffected:* complete saved machine state (processor, memory, video, sound) compared every 30 frames over 900 frames of an automatic two-player fight: identical with HD-2D off, on (low) and on (medium, rain, strong depth).
+  - *Original mode unaffected:* 40 pictures each in widescreen and 4:3, identical to 0.2.2.
+  - *Every entrance:* all 73 toured with HD-2D on; no crash, every place drawn.
+  - *Windows program under Wine:* draws the same scene; machine state identical with HD-2D on and off (300 frames).
+  - *Shaders and OpenGL:* `tools/hd_test.c` draws a made-up street at every quality and light and checks for errors; GitHub runs it on Windows, macOS and Linux for every push to this branch.
+  - *Window:* resizing wider and taller, 4:3, 16:9, 21:9, 1080p and 4K, F9, F10, pause menu, password screen (falls back to the normal picture).
+  - *No pinholes* between surfaces at Low and High in place 00.
+  - Not checked: full screen (the test machine has no window manager), any real graphics card, a long session.
 - **Phase 1:** audit, coordinates and boxes measured in all places, projection tried offline, OpenXR loader built for Windows. Added `tools/street_boxes.py` and this file.
+
+## 8. How it is built, and how to enhance a place
+
+### 8.1 Files
+
+| File | What |
+|---|---|
+| `src/rcr_scene.c` `publish*` | fills the snapshot `RcrHdScene` after each picture: street tiles, people with X, Z, Y apart, bars and words on their own layer |
+| `src/hd/hd_place.c` | makes geometry from the cartridge's boxes and the description file |
+| `src/hd/hd_gl.c` | draws it, in an OpenGL 3.3 core context of its own |
+| `mods/preloaded/packages/rcr.hd2d/1.0.0/` | settings, `lights.txt`, `materials.txt`, `places/XX.txt`, shaders. All read from disk: nothing here needs a rebuild |
+
+Order of drawing: shadow map, mirror image (wet ground only), scene in HDR (sky, street, people, dust), ambient occlusion, light in the air, glow, finish (blur, grading, bars and words).
+
+**How a dot finds its place.** Every dot of the street moves only along the line of sight (Z + Y stays the same), so lines on the picture never shift. Sideways, things further back scroll less; "Depth when scrolling: None" switches that off and is exactly the console's layout. People are always drawn over the scenery, in the game's own order.
+
+### 8.2 Author tools
+
+Switch on **Author tools** in the HD-2D settings. Then:
+
+- F10 steps through depth, normals, light alone, occlusion, layers, wireframe.
+- The bottom line shows the graphics card's time per picture and the quality in use.
+- Description files and shaders are read again about every three quarters of a second.
+
+### 8.3 Describing a place
+
+`tools/street_boxes.py` lists the boxes of a place. Make `places/XX.txt` (hexadecimal number). Columns are world X, lines are lines of the console's picture (street: 32-191).
+
+| Command | Meaning |
+|---|---|
+| `light NAME` | time of day from `lights.txt` |
+| `road Z` | a kerb and a road nearer than this depth |
+| `lamp X Y Z R G B REACH` (Y: height) | a light that shines at dusk, at night and in rain |
+| `front Z  X0 LINE0 X1 LINE1` | these dots stand upright at depth Z |
+| `floor Y  X0 LINE0 X1 LINE1` | these dots lie flat at height Y |
+| `sky X0 LINE0 X1 LINE1` | see-through to the painted sky |
+| `paint X0 LINE0 X1 LINE1` | keeps the shape, changes the material |
+| `copy X0 LINE0 X1 LINE1 TO_X TO_LINE [ACROSS DOWN]` | fills dots the console never showed with others of the same street, repeated ACROSS and DOWN times |
+
+One rectangle a line. Options: `only=` and `not=` choose by colour number, `lift=` raises single colours, `thick=` depth of the edge, `rough=`, `name=` (one layer per name), `mat=` from `materials.txt`. Later lines win over earlier ones.
+
+An undescribed place uses the boxes alone, daylight, and the painted sky as a backdrop.
+
+## 9. Graphics cards
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Edge smoothing | none | 2x | 4x | 8x |
+| Shadow map | 1024 | 2048 | 2048 | 4096 |
+| Drawn at | 75 % | 100 % | 100 % | 100 % |
+| Occlusion, light in the air, reflections | no | yes | yes | yes, finer |
+
+**Automatic** (default) starts at High and goes one step down whenever the card needs more than 11.5 ms a picture for a second and a half. It never goes up again by itself until the setting is changed or the game restarts.
+
+Target for mode B: 60 pictures a second at 1080p on a GTX 1060 or RX 580. *Estimated* from the work per dot, **not measured**. The author tools show the real figure.
+
+Mode C (VR) cannot run on those two cards: Sony's minimum for PSVR2 on a PC is a GTX 1650 or any newer NVIDIA card of the Turing generation or later, or a Radeon RX 5500 XT or RX 6500 XT or later; recommended RTX 3060 or RX 6600 XT.
+
+## 10. Next steps
+
+1. The user's impressions and the GPU time on the RTX 5070.
+2. Phase 3: left and right eye from one snapshot, side by side and red/cyan, with real off-axis projection as in 2.3.
+3. Known gaps in phase 2: F12 pictures save the flat picture, not the HD-2D one; no overlay view against the original (F9 switches instead); combat effects such as impact light are not started; with the CRT filter on, HD-2D wins in the street and the filter is used in menus.
 
 ## Sources
 

@@ -18,6 +18,7 @@ static RcrHdSettings s_set = { HD_HIGH, "", 1, true, true, true, false };
 static char          s_package[40];
 static bool          s_on, s_look_back;      /* F9: the original for a while */
 static int           s_level = HD_HIGH;       /* the quality in use */
+static unsigned      s_faults;               /* errors from OpenGL so far */
 static int           s_show_first;            /* --rcr-hd-view */
 static int           s_show;                 /* F10 */
 
@@ -600,10 +601,11 @@ static void draw_sky(int pass)
     seti("pass", pass);
     const Light *l = &s_light;
     float c[4][3];
-    for (int i = 0; i < 3; ++i) { c[0][i] = l->sky_top[i] * f.fade; c[1][i] = l->sky_low[i] * f.fade; c[2][i] = l->sun_color[i] * f.fade; c[3][i] = l->cloud_color[i] * f.fade; }
+    const float shown = s_place.described ? f.fade : 0;    /* elsewhere the console's own painted sky is used, and nothing is beside the street */
+    for (int i = 0; i < 3; ++i) { c[0][i] = l->sky_top[i] * shown; c[1][i] = l->sky_low[i] * shown; c[2][i] = l->sun_color[i] * shown; c[3][i] = l->cloud_color[i] * shown; }
     set3("sky_top", c[0]); set3("sky_low", c[1]); set3("sun_color", c[2]); set3("cloud_color", c[3]);
     set3("sun_dir", f.sun);
-    set4("sky", l->clouds, l->stars * f.fade, 72, l->glow);
+    set4("sky", l->clouds, l->stars * shown, 72, l->glow);
     g.BindVertexArray(g.empty);
     g.DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
@@ -613,6 +615,7 @@ static void upload(void)
 {
     static unsigned quiet;
     if (s_reload || g.area != s_scene.area || g.room_revision != s_scene.room_revision) {
+        const Uint64 since = SDL_GetPerformanceCounter();
         hd_place_build(&s_place, &s_scene, s_package);
         read_light(s_set.light[0] ? s_set.light : s_place.light);
         g.area = s_scene.area;
@@ -624,7 +627,8 @@ static void upload(void)
         g.BindTexture(GL_TEXTURE_2D, g.canvas);
         g.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, HD_CANVAS_W, HD_LINES, GL_RG_INTEGER, GL_UNSIGNED_BYTE, s_place.canvas);
         s_reload = false;
-        if (getenv("RCR_VERBOSE")) printf("[HD] place %02X: %d corners, %d triangles%s\n", s_place.area, s_place.vertices, s_place.indices / 3, s_place.described ? "" : ", no description");
+        if (getenv("RCR_VERBOSE")) printf("[HD] place %02X: %d corners, %d triangles, %.1f ms%s\n", s_place.area, s_place.vertices, s_place.indices / 3,
+                                            (double)(SDL_GetPerformanceCounter() - since) * 1000 / (double)SDL_GetPerformanceFrequency(), s_place.described ? "" : ", no description");
     }
     if (s_set.live && ++quiet % 45 == 0) { s_reload = true; load_programs(); }
     static uint8_t normals[HD_CELL_H][HD_CELL_W][4];
@@ -657,7 +661,7 @@ static void paint(int left, int below, int aw, int ah, int ow, int oh)
         f.person[i][0] = a->x; f.person[i][1] = a->h > floor ? a->h - floor : 0; f.person[i][2] = a->z; f.person[i][3] = 1;
     }
     int w = (int)((float)aw * v->scale + 0.5f), h = (int)((float)ah * v->scale + 0.5f);
-    if (!size_targets(w, h, v)) { static bool said; if (!said) { said = true; fprintf(stderr, "[HD] this card refuses a picture buffer\n"); } }
+    if (!size_targets(w, h, v)) { s_faults++; static bool said; if (!said) { said = true; fprintf(stderr, "[HD] this card refuses a picture buffer\n"); } }
 
     g.DepthMask(GL_TRUE);
     g.Enable(GL_DEPTH_TEST);
@@ -816,6 +820,7 @@ bool rcr_hd_draw(void *win, void *renderer, int width, int height)
         g.frames++;
         const GLenum error = g.GetError();
         static int said;
+        if (error) s_faults++;
         if (error && said++ < 5) fprintf(stderr, "[HD] OpenGL error %04X\n", error);
     }
     SDL_GL_MakeCurrent(win, before);
@@ -829,6 +834,7 @@ float rcr_hd_gpu_ms(void) { return 0; }
 #endif
 
 int rcr_hd_view(void) { return s_show; }
+unsigned rcr_hd_faults(void) { return s_faults; }
 const char *rcr_hd_note(void)
 {
     static char line[80];

@@ -45,9 +45,10 @@ bool        rcr_hd_draw(void *window, void *renderer, int width, int height);   
 void        rcr_hd_lost(bool context_gone);
 void        rcr_hd_look_back(void);          /* original / HD-2D, at once */
 void        rcr_hd_next_view(void);          /* picture, depth, normals, .., wireframe */
-const char *rcr_hd_note(void);              /* for authors: a line of figures to show on the picture, or NULL */
+const char *rcr_hd_note(void);               /* for authors: a line of figures to show on the picture, or NULL */
 int         rcr_hd_view(void);
 float       rcr_hd_gpu_ms(void);             /* how long the graphics card takes for a picture, smoothed */
+unsigned    rcr_hd_faults(void);             /* errors from OpenGL so far */
 bool        rcr_hd_option(const char *name, const char *value);
 
 /* ---- hd_place.c: geometry from the cartridge and the description files ---- */

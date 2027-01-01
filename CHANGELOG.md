@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased (branch `hd2d`)
+
+- **HD-2D** (Mods, off by default, work in progress): the street as a lit stage with real depth, shadows, haze, glow and six times of day, drawn from your own cartridge. The street before CrossTown High is worked out by hand, the other places use a simpler automatic version. Only the picture changes: the game plays exactly the same. F9 compares it with the original. Needs OpenGL 3.3. See `docs/HD2D.md`.
+
 ## 0.2.2
 
 - One button for a jump (A+B) and for a run to the left or right (double-tap). Choose them in the launcher under Configure, for the keyboard and the controller; they start out unbound. Hold a run button to keep running.

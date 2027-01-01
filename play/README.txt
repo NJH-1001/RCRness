@@ -34,6 +34,11 @@ SETTINGS (launcher: Mods, or while playing: Esc; changes apply at once)
                                   leave at the edges the console did not show.
                                   Off plays exactly like the console.
     CRT filter               off  Sony Trinitron or JVC, from MiSTer's presets.
+    HD-2D                    off  Work in progress. The street as a lit stage with
+                                  real depth, shadows and haze. Only the picture
+                                  changes. F9 compares it with the original.
+                                  Six times of day; quality from Low to Ultra, or
+                                  Automatic, which steps down if your card needs it.
     No flicker, 60 FPS motion, Lock to display, Reduce slowdown   on
   Fight
     Enemy HP bars            on   With his name and gang above. A dark red,

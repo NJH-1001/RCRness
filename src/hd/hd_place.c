@@ -313,8 +313,9 @@ static void face(HdPlace *p, const Dot *d, int c0, int c1, int l0, int l1, float
     static const int8_t UP[3] = { 0, 127, 0 }, FORWARD[3] = { 0, 0, -127 };
     const int8_t *n = d->kind == FLOOR ? UP : FORWARD;
     const float z0 = depth_at(d, l0 * 2), z1 = depth_at(d, l1 * 2);
-    const uint32_t k[4] = { vertex(p, (float)c0, (float)l0, z0, u0, (float)l0, n, d->material), vertex(p, (float)c0, (float)l1, z1, u0, (float)l1, n, d->material),
-                            vertex(p, (float)c1, (float)l0, z0, u1, (float)l0, n, d->material), vertex(p, (float)c1, (float)l1, z1, u1, (float)l1, n, d->material) };
+    const float e = 0.03f, x0 = (float)c0 - e, x1 = (float)c1 + e, t = (float)l0 - e, b = (float)l1 + e;      /* a hair over, so no pinholes between neighbours */
+    const uint32_t k[4] = { vertex(p, x0, t, z0, u0, (float)l0, n, d->material), vertex(p, x0, b, z1, u0, (float)l1, n, d->material),
+                            vertex(p, x1, t, z0, u1, (float)l0, n, d->material), vertex(p, x1, b, z1, u1, (float)l1, n, d->material) };
     quad(p, k);
 }
 
