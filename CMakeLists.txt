@@ -21,11 +21,12 @@ nesrecomp_add_cycle_game(RiverCityRansom
     ${seeds}
     PLAYERS 2 MODS WIDESCREEN SLOWDOWN_LINES 262
     HOST_EXTRAS src/rcr_extras.c src/rcr_scene.c src/rcr_crt.c src/rcr_game.c src/rcr_rules.c src/rcr_track.c
-        src/rcr_hud.c src/rcr_ach.c src/rcr_gallery.cpp)
+        src/rcr_hud.c src/rcr_ach.c src/rcr_gallery.cpp src/hd/hd_place.c src/hd/hd_gl.c)
 # Everybody builds his own copy. Two of them may play together when this matches:
-# a hash of everything here that decides what the game does.
+# a hash of everything here that decides what the game does. src/hd only draws, and
+# LIST_DIRECTORIES keeps it out: a player with HD-2D may meet one without.
 include("${CMAKE_CURRENT_SOURCE_DIR}/pins.cmake")
-file(GLOB identity RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS src/* patches/*.patch mods/preloaded/packages/*/*/manifest.toml)
+file(GLOB identity LIST_DIRECTORIES false RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS src/* patches/*.patch mods/preloaded/packages/*/*/manifest.toml)
 list(APPEND identity CMakeLists.txt pins.cmake game.toml cyc_seeds.txt)
 list(SORT identity)
 set(all "")

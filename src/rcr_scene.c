@@ -43,6 +43,7 @@
 #include "cyc_video.h"
 #include "rcr_game.h"
 #include "rcr_hud.h"
+#include "hd/rcr_hd.h"
 #include "mod_function_hooks.h"
 #include "mod_runtime.h"
 
@@ -54,7 +55,8 @@ enum { W = 256, H = 240, WMAX = 864, FIELD_TOP = 32, FIELD_BOTTOM = 192, ACTORS 
        PIECES = 320, ROWS = 20, PAGES = 4 };
 
 typedef struct {
-    int16_t x, y;            /* world x, screen height */
+    int16_t x, y;            /* world x, screen height: z + h */
+    int16_t z, h;            /* depth in the street, height above the ground */
     uint8_t type, slot_state, drawn;
 } Actor;
 typedef struct { int16_t x, y; uint8_t tile, attr, owner; } Piece;   /* world x of its left edge, first line */
@@ -73,7 +75,7 @@ typedef struct {
     Piece    piece[PIECES];
 } Scene;
 
-static bool     s_clean, s_motion, s_wide, s_hud;
+static bool     s_clean, s_motion, s_wide, s_hud, s_hd;
 static uint8_t  s_chr[CHR_SIZE];
 static uint8_t  s_prg[0x20000];
 static bool     s_chr_ok;
@@ -207,12 +209,14 @@ static int hook_actor(uint16_t addr)
     if (a < ACTORS) {
         Actor *p = &s_build.actor[a];
         p->x = (int16_t)(ram(0x83 + a) | ram(0x8C + a) << 8);
-        p->y = (int16_t)((ram(0x9E + a) | ram(0xA7 + a) << 8) + (ram(0xB9 + a) | ram(0xC2 + a) << 8));
+        p->z = (int16_t)(ram(0x9E + a) | ram(0xA7 + a) << 8);
+        p->h = (int16_t)(ram(0xB9 + a) | ram(0xC2 + a) << 8);
+        p->y = (int16_t)(p->z + p->h);
         p->type = ram(0xCB + a);
         p->slot_state = ram(0x48 + a);
         p->drawn = 1;
         s_last_actor = (int)a;
-        if (s_wide && s_chr_ok) assemble(&s_build, a);
+        if ((s_wide || s_hd) && s_chr_ok) assemble(&s_build, a);
     }
     return 0;
 }
@@ -242,7 +246,7 @@ static void keep_blinked(void)
             s_build.owner[free_slot] = 0xFF;
             s_build.held[a] = 1;
         }
-        if (s_wide)
+        if (s_wide || s_hd)
             for (int i = 0; i < s_now.pieces && s_build.pieces < PIECES; ++i)
                 if (s_now.piece[i].owner == a) {
                     s_build.piece[s_build.pieces++] = s_now.piece[i];
@@ -548,6 +552,129 @@ static void overlay(uint32_t *out, int width, int x0, bool street, int camera, c
     rcr_hud_draw(&v);
 }
 
+/* ---- HD-2D: the same picture as a scene (hd/rcr_hd.h) ---- */
+
+static void publish_room(RcrHdScene *o)
+{
+    static uint8_t tile[ROWS][PAGES * 32], pal[ROWS][PAGES * 32], bank[2];
+    static int area = -1;
+    if (area == s_room.area && o->room_revision && !memcmp(tile, s_room.tile, sizeof tile) && !memcmp(pal, s_room.pal, sizeof pal) &&
+        !memcmp(bank, s_room.bank, sizeof bank)) return;
+    area = s_room.area;
+    memcpy(tile, s_room.tile, sizeof tile);
+    memcpy(pal, s_room.pal, sizeof pal);
+    memcpy(bank, s_room.bank, sizeof bank);
+    for (int r = 0; r < ROWS; ++r) for (int c = 0; c < s_room.pages * 32; ++c) for (int y = 0; y < 8; ++y) {
+        const uint32_t at = (bank[tile[r][c] >> 7] * 1024u + (tile[r][c] & 127u) * 16u + (uint32_t)y) % CHR_SIZE;
+        for (int x = 0; x < 8; ++x) {
+            const int v = ((s_chr[at] >> (7 - x)) & 1) | (((s_chr[at + 8] >> (7 - x)) & 1) << 1);
+            o->room[r * 8 + y][c * 8 + x] = (uint8_t)(v ? pal[r][c] * 4 + v : 0);
+        }
+    }
+    o->room_revision++;
+}
+
+static void publish_actors(RcrHdScene *o, bool pair)
+{
+    static uint8_t claim[HD_CELL_H][HD_CELL_W];
+    uint32_t color[16];
+    for (int i = 0; i < 16; ++i) color[i] = 0xFF000000u | cyc_render_color(16 + i);
+    bool listed[ACTORS] = { false };
+    o->actors = 0;
+    for (int i = 0; i < s_now.pieces; ++i) {               /* whoever starts first is furthest back */
+        const int a = s_now.piece[i].owner;
+        if (a >= ACTORS || listed[a]) continue;
+        listed[a] = true;
+        const Actor *p = &s_before.actor[a], *q = &s_now.actor[a];
+        RcrHdActor *to = &o->actor[o->actors++];
+        const bool same = pair && p->drawn && q->drawn && p->type == q->type && abs(p->x - q->x) <= 24 && abs(p->y - q->y) <= 24;
+        to->type = q->type;
+        to->x = same ? (float)(p->x + q->x) / 2 : q->x;
+        to->z = same ? (float)(p->z + q->z) / 2 : q->z;
+        to->h = same ? (float)(p->h + q->h) / 2 : q->h;
+        memset(to->pixel, 0, sizeof to->pixel);
+        memset(claim, 0, sizeof claim);
+        for (int k = s_now.pieces - 1; k >= 0; --k) {      /* front to back */
+            const Piece *t = &s_now.piece[k];
+            if (t->owner != a || t->y <= 0) continue;
+            const int cx = t->x - q->x + HD_FOOT_X, cy = t->y - (237 - q->y) + HD_FOOT_Y;
+            for (int r = 0; r < 8; ++r) {
+                if (cy + r < 0 || cy + r >= HD_CELL_H) continue;
+                const int row = (t->attr & 0x80) ? 7 - r : r, line = t->y + r - FIELD_TOP;
+                const uint32_t at = ((uint32_t)s_now.bank[t->tile >> 6] * 1024u + (t->tile & 63u) * 16u + (uint32_t)row) % CHR_SIZE;
+                for (int c = 0; c < 8; ++c) {
+                    if (cx + c < 0 || cx + c >= HD_CELL_W) continue;
+                    const int bit = (t->attr & 0x40) ? c : 7 - c, v = ((s_chr[at] >> bit) & 1) | (((s_chr[at + 8] >> bit) & 1) << 1);
+                    if (!v || claim[cy + r][cx + c]) continue;
+                    claim[cy + r][cx + c] = 1;
+                    const int wx = t->x + c;               /* some parts go behind the scenery, as on the console */
+                    if ((t->attr & 0x20) && line >= 0 && line < HD_ROOM_H && wx >= 0 && wx < o->room_width && o->room[line][wx]) continue;
+                    to->pixel[cy + r][cx + c] = color[(t->attr & 3) * 4 + v];
+                }
+            }
+        }
+    }
+}
+
+/* `bars`: the console's 256 columns with the status bar and messages, shown from picture column x0. */
+static void publish(int left, int width, bool pair, const uint32_t *bars, int x0)
+{
+    RcrHdScene *o = rcr_hd_scene();
+    o->street = true;
+    o->area = s_room.area;
+    o->width = width;
+    o->room_width = s_room.pages * 256;
+    o->left = pair ? (float)(rcr_view_left(s_room.area, s_before.camera, width) + rcr_view_left(s_room.area, s_now.camera, width)) / 2 : (float)left;
+    for (int i = 0; i < 16; ++i) o->color[i] = cyc_render_color((i & 3) ? i : 0);
+    publish_room(o);
+    publish_actors(o, pair);
+    memset(o->over, 0, (size_t)width * H * sizeof *o->over);
+    o->message = false;
+    for (int y = 0; y < H; ++y) {
+        if (y == FIELD_TOP) y = FIELD_BOTTOM;
+        for (int x = 0; x < W; ++x)
+            if (bars[y * W + x] != o->color[0] && x + x0 >= 0 && x + x0 < width) {
+                o->over[y * width + x + x0] = 0xFF000000u | bars[y * W + x];
+                if (y >= FIELD_BOTTOM + 8) o->message = true;
+            }
+    }
+    RcrView v = { .out = o->over, .width = width, .x0 = x0, .street = true, .paused = s_paused, .left = left };
+    if (rcr_hd_note()) rcr_hud_note(&v, 4, 226, rcr_hd_note());
+    if (!s_hud) return;
+    for (int a = 0; a < ACTORS; ++a) v.actor[a].drawn = false;
+    for (int i = 0, n = 0; i < s_now.pieces && n < o->actors; ++i) {
+        const int a = s_now.piece[i].owner;
+        if (a >= ACTORS || v.actor[a].drawn) continue;
+        const RcrHdActor *t = &o->actor[n++];              /* listed in the same order */
+        v.actor[a].drawn = true;
+        v.actor[a].type = t->type;
+        v.actor[a].world = s_now.actor[a].x;
+        v.actor[a].x = (int)(rcr_hd_picture_x(o, t->x, t->z) + 0.5f);
+        v.actor[a].y = (int)(237 - t->z - t->h);
+    }
+    rcr_hud_draw(&v);
+}
+
+/* The console's own 256 columns: the same scene, with what its name tables hold now. */
+static void publish_stock(bool pair, int camera)
+{
+    follow_room(!s_paused);
+    if (s_room.area != ram(0x42)) return;
+    const int at = cyc_render_line_scroll_x(FIELD_TOP);
+    int off = ((camera - at) & 511);
+    if (off >= 256) off -= 512;
+    if (s_room.streamed && off > -16 && off < 16)
+        for (int c = camera / 8 + 2; c * 8 + 24 <= camera + W && c < s_room.pages * 32; ++c)
+            for (int r = 0; r < ROWS; ++r) read_tile(r, c, c & 63);
+    static uint32_t bars[W * H];
+    memcpy(bars, s_bg, sizeof bars);
+    uint8_t oam[256];
+    memcpy(oam, cyc_render_oam(), sizeof oam);
+    for (int i = 0; i < 64; ++i) if (oam[i * 4] >= FIELD_TOP - 8 && oam[i * 4] < FIELD_BOTTOM) oam[i * 4] = 0xF8;
+    draw_sprites(bars, cyc_frame_bg_opaque(), oam, NULL, NULL, NULL);
+    publish(rcr_view_left(s_room.area, camera, W), W, pair, bars, 0);
+}
+
 static int compose_stock(uint32_t *out)
 {
     if (!cyc_render_background(s_bg)) { s_stats.native_frames++; return 0; }
@@ -575,7 +702,8 @@ static int compose_stock(uint32_t *out)
         if (!same) { s_stats.early_banks++; break; }
     }
     s_stats.scene_frames++;
-    between(&camera, dx, dy);
+    const bool pair = between(&camera, dx, dy);
+    if (rcr_hd_wanted()) publish_stock(pair, camera);
 
     /* The street behind them, at the camera these sprites were drawn for. Only
      * when the same routine reproduces the console's own background exactly. */
@@ -669,7 +797,7 @@ static int compose_wide(uint32_t *out, int width, int x0)
     if (s_room.area != ram(0x42) || !cyc_render_background(s_bg)) return compose_narrow(out, width, x0);
 
     int dx[ACTORS] = { 0 }, dy[ACTORS] = { 0 }, camera;
-    between(&camera, dx, dy);
+    const bool pair = between(&camera, dx, dy);
     const int left = rcr_view_left(s_room.area, camera, width), native = camera - left;
     uint32_t color[16];
     for (int i = 0; i < 16; ++i) color[i] = cyc_render_color((i & 3) ? i : 0);
@@ -754,6 +882,7 @@ static int compose_wide(uint32_t *out, int width, int x0)
         fputc('\n', s_trace);
     }
     cyc_render_set_native_origin(native);
+    if (rcr_hd_wanted()) publish(left, width, pair, bars, x0);
     overlay(out, width, native, true, camera, dx, dy);
     return 1;
 }
@@ -763,6 +892,7 @@ static int compose(uint32_t *out, int width, int height, int x0, const uint32_t 
     (void)native; (void)user;
     s_paused = (ram(0x3F) & 0x20) != 0;
     s_panel = s_paused && ram(0x0110) == 0x0C;
+    if (rcr_hd_wanted()) rcr_hd_scene()->street = false;     /* until the street says so */
     if (height != H || width > WMAX || cyc_render_line_sprite16(120)) { s_stats.native_frames++; return 0; }
     if (width == W) return compose_stock(out);
     return compose_wide(out, width, x0);
@@ -808,9 +938,10 @@ void rcr_scene_power_on(void)
 
 void rcr_scene_check(bool on) { s_check = on; }
 
-void rcr_scene_set(bool clean, bool motion, bool wide, bool hud)
+void rcr_scene_set(bool clean, bool motion, bool wide, bool hud, bool hd)
 {
-    clean = clean || wide || hud;                          /* both paint on the finished scene */
+    clean = clean || wide || hud || hd;                    /* all of them need the finished scene */
+    s_hd = hd;
     s_clean = clean;
     s_motion = motion;
     s_wide = wide;

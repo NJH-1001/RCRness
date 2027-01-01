@@ -12,3 +12,4 @@ typedef struct {
 } RcrView;
 void rcr_hud_set(bool bars, bool names, bool numbers, bool combo);
 void rcr_hud_draw(const RcrView *v);
+void rcr_hud_note(const RcrView *v, int x, int y, const char *s);      /* a plain line of text */

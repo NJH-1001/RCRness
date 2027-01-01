@@ -1,0 +1,119 @@
+format_version = 1
+id = "rcr.hd2d"
+version = "1.0.0"
+name = "HD-2D"
+author = "River City Ransom recompilation"
+description = "The street as a lit, three-dimensional stage behind the original pixel art. Only the picture changes: the game plays exactly the same. Needs OpenGL 3.3. Work in progress: the school street is finished, the other places use a simpler automatic version."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "hd2d"
+name = "HD-2D"
+description = "Real depth, sunlight, shadows and haze. F9 switches between this and the original picture while you play."
+group = "Display"
+default_enabled = false
+requires = ["rcr.picture/clean-sprites"]
+
+[[plugin]]
+feature = "hd2d"
+id = "rcr.hd2d"
+
+[[option]]
+feature = "hd2d"
+id = "quality"
+label = "Quality"
+type = "choice"
+default = "auto"
+[[option.choice]]
+value = "auto"
+label = "Automatic"
+[[option.choice]]
+value = "low"
+label = "Low"
+[[option.choice]]
+value = "medium"
+label = "Medium"
+[[option.choice]]
+value = "high"
+label = "High"
+[[option.choice]]
+value = "ultra"
+label = "Ultra"
+
+[[option]]
+feature = "hd2d"
+id = "light"
+label = "Time of day"
+type = "choice"
+default = "place"
+[[option.choice]]
+value = "place"
+label = "Each place its own"
+[[option.choice]]
+value = "afternoon"
+label = "Afternoon"
+[[option.choice]]
+value = "golden"
+label = "Golden hour"
+[[option.choice]]
+value = "overcast"
+label = "Overcast"
+[[option.choice]]
+value = "twilight"
+label = "Twilight"
+[[option.choice]]
+value = "night"
+label = "Night"
+[[option.choice]]
+value = "rain"
+label = "Rain"
+
+[[option]]
+feature = "hd2d"
+id = "depth"
+label = "Depth when scrolling"
+type = "choice"
+default = "normal"
+[[option.choice]]
+value = "none"
+label = "None, as the console"
+[[option.choice]]
+value = "normal"
+label = "Normal"
+[[option.choice]]
+value = "strong"
+label = "Strong"
+
+[[option]]
+feature = "hd2d"
+id = "bloom"
+label = "Glow around bright things"
+type = "boolean"
+default = true
+
+[[option]]
+feature = "hd2d"
+id = "blur"
+label = "Miniature blur at the edges"
+type = "boolean"
+default = true
+
+[[option]]
+feature = "hd2d"
+id = "air"
+label = "Dust, leaves and light in the air"
+type = "boolean"
+default = true
+
+[[option]]
+feature = "hd2d"
+id = "live"
+label = "Author tools: F10 views, timings, reload files"
+type = "boolean"
+default = false

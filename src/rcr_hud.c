@@ -242,3 +242,4 @@ void rcr_hud_draw(const RcrView *v)
     }
     achievement(v);
 }
+void rcr_hud_note(const RcrView *v, int x, int y, const char *s) { text(v, x, y, WHITE, s, true); }

@@ -1,0 +1,71 @@
+# The street before CrossTown High School.
+# Columns are world x, lines are lines of the console's picture (the street is 32-191).
+# Ground colours 0 black 1 light grey 2 blue 3 violet 6 green 7 light green
+# 9 yellow 10 brown 11 pale yellow 13 grey 14 dark grey 15 white.
+light golden
+road 44
+
+# --- what the console had no room for: the floors above, as the storeys below
+copy   0 32  31 63    0  0
+copy  32 48  63 63   32 16
+copy  32 48  63 63   32  0
+copy  96 48 191 63   96 16
+copy  96 48 191 63   96  0
+copy  64 48  95 55   64 24
+copy  64 48  95 51   64 20
+copy  64 48  95 51   64 16
+copy 192 32 255 33  192  0 1 16
+copy 768 32 799 33  768  0 1 16
+
+# --- sky
+sky    0  0 799 63  only=2,3
+sky  192  0 271 47
+sky  272  0 639 32
+sky  416 33 639 39  only=3
+sky  640  0 799 63  only=2,3
+sky   64  0  95 15
+
+# --- far away: trees on the horizon, the ball cage, the sports hall
+front 300  640 56 799 63  not=2,3  mat=far name=trees
+front 262  416 32 639 63  only=0,1,14,15 mat=metal name=cage thick=1
+front 250  416 48 543 63  only=0,9,10,11 mat=far  name=stand lift=0:-2,9:0,10:-1,11:2
+front 236  272 32 415 63  mat=metal name=hall lift=0:-3,13:0,14:-1,15:1,1:0
+front 214  240 48 319 63  mat=concrete name=annexe lift=0:-3,13:0,14:-2,15:1,1:0
+front 214  188 48 239 63  mat=concrete name=annexe2 lift=0:-4,9:0,10:-1,11:2
+
+# --- the school
+front 150    0  0 187 79  not=2,3 mat=brick name=school lift=0:-3,9:0,10:-1.5,11:1.5
+front 186  188 32 207 47  not=2,3 mat=brick name=wing
+paint       28 0  55 77  only=0  mat=window
+paint      108 0 135 77  only=0  mat=window
+paint      148 0 175 77  only=0  mat=window
+front 144   64  0  95 63  not=2,3 mat=plaster name=tower thick=8 lift=0:0.5,9:0,10:-1,11:1
+front 142   56 64 103 95  mat=wood name=porch thick=8 lift=0:-2,9:1,10:0,11:2,13:1,2:-1,3:-1
+paint       66 80  93 92  only=2,3 mat=glass
+floor 0     48 96  95 126 mat=asphalt
+
+# --- the hedge along the wall
+front 126    0 64  31 79  only=5,6,7 mat=leaves name=hedge thick=14 lift=0:-3,5:-2,6:0,7:2 rough=2
+front 126  176 64 799 79  only=5,6,7 mat=leaves name=hedge thick=14 lift=0:-3,5:-2,6:0,7:2 rough=2
+front 130    0 64  30 82  only=0 mat=leaves name=hedgeback
+front 130  176 64 799 82  only=0 mat=leaves name=hedgeback
+
+# --- the school wall, its gate posts and the gate
+front 112    0 83  31 127 mat=plaster name=wall  thick=9 lift=0:-1.5,9:0,10:-0.75,11:1
+front 110   32 80  47 127 mat=plaster name=post  thick=12 lift=0:-1,9:0,10:-0.75,11:1
+front 110  115 80 127 127 mat=plaster name=post  thick=12 lift=0:-1,9:0,10:-0.75,11:1
+front 112   96 81 114 127 mat=metal   name=gate  thick=2 lift=0:-3,13:0,14:-1,15:1
+front 112  128 83 799 127 mat=plaster name=wall  thick=9 lift=0:-1.5,9:0,10:-0.75,11:1
+floor 46     0 81  31 82  mat=concrete name=cap
+floor 46   128 81 799 82  mat=concrete name=cap
+front 111  135 88 191 107 mat=wood name=sign thick=3 lift=0:1,11:1.5,10:0,9:0
+
+# --- pavement, drains and the road
+floor 0      0 128 799 135 mat=concrete lift=0:-0.5,15:0.5,13:0,14:-0.25
+floor 0      0 136 799 191 mat=asphalt
+
+lamp  79  62 138   1.0 0.62 0.30   58
+lamp 200  88  72   1.5 0.86 0.40  185
+lamp 395  88  72   1.5 0.86 0.40  185
+lamp 590  88  72   1.5 0.86 0.40  185
+lamp 760  88  72   1.5 0.86 0.40  185

@@ -6,7 +6,7 @@
 void rcr_scene_power_on(void);
 void rcr_scene_frame_end(void);
 void rcr_scene_state_loaded(void);
-void rcr_scene_set(bool clean_sprites, bool motion60, bool wide, bool hud);
+void rcr_scene_set(bool clean_sprites, bool motion60, bool wide, bool hud, bool hd);
 void rcr_scene_check(bool on);                       /* QA: compare the street maps with the console's picture */
 typedef struct {
     uint64_t frames, scene_frames, fallback_frames, native_frames;

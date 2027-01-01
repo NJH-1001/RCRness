@@ -22,6 +22,7 @@
 #include "rcr_ach.h"
 #include "rcr_crt.h"
 #include "rcr_game.h"
+#include "hd/rcr_hd.h"
 #include "rcr_hud.h"
 #include "rcr_rules.h"
 #include "rcr_scene.h"
@@ -30,7 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool s_clean, s_motion, s_lock, s_report, s_wide, s_bars, s_names, s_numbers, s_combo, s_ach, s_fit;
+static bool s_clean, s_motion, s_lock, s_report, s_wide, s_bars, s_names, s_numbers, s_combo, s_ach, s_fit, s_hd;
 
 static double s_pixel = 1;      /* how wide a dot is on the chosen television */
 
@@ -39,13 +40,14 @@ static void settle(void)
 {
     const bool fight = s_bars || s_numbers || s_combo;
     rcr_hud_set(s_bars, s_bars && s_names, s_numbers, s_combo);
-    rcr_scene_set(s_clean, s_motion, s_wide, fight || s_ach);
+    rcr_scene_set(s_clean, s_motion, s_wide, fight || s_ach, s_hd);
     rcr_track_enable(fight, s_ach);
     rcr_rules_apply();
 }
 static void reset_mods(void)
 {
-    s_clean = s_motion = s_lock = s_bars = s_names = s_numbers = s_combo = s_ach = false;
+    s_clean = s_motion = s_lock = s_bars = s_names = s_numbers = s_combo = s_ach = s_hd = false;
+    rcr_hd_set(NULL, NULL);
     rcr_rules_reset();
     if (s_wide) rcr_rules_view(256);
     rcr_ach_enable(false, false, false);
@@ -94,6 +96,19 @@ static void widescreen(void *c, bool on, const char *aspect)
     settle();
 }
 
+static void on_hd(void)
+{
+    char v[24];
+    RcrHdSettings h = { HD_AUTO, "", 1, yes("rcr.hd2d", "hd2d", "bloom", true), yes("rcr.hd2d", "hd2d", "blur", true),
+                        yes("rcr.hd2d", "hd2d", "air", true), yes("rcr.hd2d", "hd2d", "live", false) };
+    if (nes_mod_option_value("rcr.hd2d", "hd2d", "quality", v, sizeof v))
+        h.quality = !strcmp(v, "low") ? HD_LOW : !strcmp(v, "medium") ? HD_MEDIUM : !strcmp(v, "high") ? HD_HIGH : !strcmp(v, "ultra") ? HD_ULTRA : HD_AUTO;
+    if (nes_mod_option_value("rcr.hd2d", "hd2d", "light", v, sizeof v) && strcmp(v, "place")) snprintf(h.light, sizeof h.light, "%s", v);
+    if (nes_mod_option_value("rcr.hd2d", "hd2d", "depth", v, sizeof v)) h.depth = !strcmp(v, "none") ? 0 : !strcmp(v, "strong") ? 1.8f : 1;
+    s_hd = true;
+    rcr_hd_set("rcr.hd2d", &h);
+    settle();
+}
 static void on_lock(void) { s_lock = true; }
 static void on_crt(void)
 {
@@ -130,6 +145,7 @@ NES_MOD_CONSTRUCTOR(register_rcr_mods)
         !nes_mod_register_activation_plugin("rcr.motion60", on_motion) ||
         !nes_mod_register_activation_plugin("rcr.display-lock", on_lock) ||
         !nes_mod_register_activation_plugin("rcr.crt", on_crt) ||
+        !nes_mod_register_activation_plugin("rcr.hd2d", on_hd) ||
         !nes_mod_register_activation_plugin("rcr.hp-bars", on_bars) ||
         !nes_mod_register_activation_plugin("rcr.damage-numbers", on_numbers) ||
         !nes_mod_register_activation_plugin("rcr.combo", on_combo) ||
@@ -313,7 +329,7 @@ static bool option(void *c, const char *name, const char *value)
     if (!strcmp(name, "--rcr-report")) { if (!s_report) atexit(report); s_report = true; return true; }
     if (!strcmp(name, "--rcr-step-input")) { s_step_seed = (unsigned)atoi(value); return true; }
     if (!strcmp(name, "--rcr-step-log")) { s_step_log = fopen(value, "wb"); rcr_scene_log(s_step_log); return s_step_log != NULL; }
-    return false;
+    return rcr_hd_option(name, value);
 }
 static const CycHostOption OPTIONS[] = {
     { "--rcr-clean", true, "0/1: draw finished sprite lists without the eight-per-line limit" },
@@ -331,6 +347,7 @@ static const CycHostOption OPTIONS[] = {
     { "--rcr-popup", true, "QA: show the message of achievement N" },
     { "--rcr-step-input", true, "QA: pseudo-random buttons per game step (seed)" },
     { "--rcr-step-log", true, "QA: write every step's actor state to a file" },
+    { "--rcr-hd-view", true, "HD-2D debug view: 1 depth, 2 normals, 4 occlusion, 6 wireframe" },
     { "--rcr-report", false, "print compositor counters at exit" },
 };
 
@@ -353,12 +370,29 @@ static bool can_run(void *c, int seat)
     return (m[0x4F + seat] & 0x7F) <= 1 && m[0x304 + seat] == 0x80 && !(m[0x5D + seat] & 0x20) && !burdened;
 }
 static bool lock_to_display(void *c) { (void)c; return s_lock; }
-static bool draw_picture(void *c, void *win, void *ren, const uint32_t *argb, int w, int h) { (void)c; return rcr_crt_draw(win, ren, argb, w, h); }
-static void picture_lost(void *c, bool gone) { (void)c; rcr_crt_lost(gone); }
+static bool draw_picture(void *c, void *win, void *ren, const uint32_t *argb, int w, int h) 
+{
+    (void)c;
+    return rcr_hd_draw(win, ren, w, h) || rcr_crt_draw(win, ren, argb, w, h);
+}
+#ifdef CYC_WITH_SDL
+#include <SDL.h>
+static void event(void *c, const void *e, int player)
+{
+    (void)c; (void)player;
+    const SDL_Event *ev = e;
+    if (!s_hd || ev->type != SDL_KEYDOWN || ev->key.repeat) return;
+    if (ev->key.keysym.scancode == SDL_SCANCODE_F9) rcr_hd_look_back();
+    if (ev->key.keysym.scancode == SDL_SCANCODE_F10) rcr_hd_next_view();
+}
+#else
+#define event NULL
+#endif
+static void picture_lost(void *c, bool gone) { (void)c; rcr_hd_lost(gone); rcr_crt_lost(gone); }
 static bool ui_is_open(void *c) { (void)c; return rcr_gallery_is_open(); }
 static void ui_render(void *c) { (void)c; rcr_gallery_render(); }
 static CycHostExtras s_extras = {
-    .prefer_opengl = true, .draw_picture = draw_picture, .picture_lost = picture_lost, .lock_to_display = lock_to_display,
+    .prefer_opengl = true, .draw_picture = draw_picture, .picture_lost = picture_lost, .event = event, .lock_to_display = lock_to_display,
     .input = input, .power_on = power_on, .state_loaded = state_loaded, .frame_begin = frame_begin, .frame_end = frame_end,
     .audio_mix = audio_mix, .ui_is_open = ui_is_open, .ui_render = ui_render, .initial_fit_width = 426,
     .input_profile = &MOVES, .pad_seen = pad_seen, .macro_ready = can_run,
