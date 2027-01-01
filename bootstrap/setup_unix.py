@@ -15,7 +15,7 @@ import threading
 import urllib.request
 import zipfile
 
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 # Of the game data alone: the 16 bytes in front of it differ between good copies.
 GAME_HASH = '54cdc8b6fab804339c44601663585c8e7a8b01ef35b49754eb13a767b57c7d07'
 MAC_TOOLS = {

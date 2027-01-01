@@ -18,6 +18,12 @@ CONTROLS
   Save states   F7            Back + left stick click
   Rewind        F8            Back + right stick click
   Fullscreen    F11 or Alt+Enter
+  Jump          not set       not set        A and B together
+  Run left      not set       not set        Left twice, held
+  Run right     not set       not set        Right twice, held
+  Give the last three a key or button of their own in the launcher, under Configure.
+  Hold a run button to keep running. The shoulder and trigger on the right are
+  Menu and Fast-forward; change those first if you want to use them here.
   Player 1 has the keyboard and the first controller, player 2 the next one.
   Controllers can be plugged in at any time. Change anything under Configure.
 

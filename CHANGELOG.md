@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.2
+
+- One button for a jump (A+B) and for a run to the left or right (double-tap). Choose them in the launcher under Configure, for the keyboard and the controller; they start out unbound. Hold a run button to keep running.
+- They only press the normal buttons for you, so the moves are the game's own and work in an online match too.
+- The launcher says so when a button you choose for them is already a shortcut, such as the right shoulder button (Menu).
+- Both players of an online match need the same version: 0.2.2 does not connect to 0.2.1.
+
 ## 0.2.1
 
 - No health bar on a coin or a passer-by any more. One could flash up for a moment when the next enemy arrived just as a coin was picked up.

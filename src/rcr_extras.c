@@ -13,6 +13,7 @@
 #include "recomp_runtime_ui.h"
 #define RCR_HAS_MENU 1
 #endif
+#include "cyc_input.h"
 #include "cyc_video.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
@@ -332,6 +333,25 @@ static const CycHostOption OPTIONS[] = {
     { "--rcr-step-log", true, "QA: write every step's actor state to a file" },
     { "--rcr-report", false, "print compositor counters at exit" },
 };
+
+/* One button for a jump or a run. The game jumps when A and B both become pressed in the same step ($D27B), and runs when
+ * the same direction is pressed again one to seven steps after the first time, by somebody who stands or walks and carries
+ * nothing heavy ($D2F9). The launcher's rows; what presses them is cyc_macro_frame. */
+static const CycInputProfile MOVES = {
+    .macro_heading = "One button for a whole move (hold a run button to keep running)",
+    .macro = { { "jump", "Jump (A+B)", 0xC0, false },
+               { "run_left", "Run left (double-tap)", 0x02, true },
+               { "run_right", "Run right (double-tap)", 0x01, true } },
+};
+static int pad_seen(void *c, int seat) { (void)c; return seat < 2 ? cyc_cpu_ram()[0xF0 + seat] : -1; }
+static bool can_run(void *c, int seat)
+{
+    (void)c;
+    const uint8_t *m = cyc_cpu_ram();
+    if (seat > 1 || !rcr_in_street(m) || rcr_paused(m)) return false;
+    const bool burdened = (m[0x308 + seat] & 0x80) && m[0x3C5 + seat] < 4;
+    return (m[0x4F + seat] & 0x7F) <= 1 && m[0x304 + seat] == 0x80 && !(m[0x5D + seat] & 0x20) && !burdened;
+}
 static bool lock_to_display(void *c) { (void)c; return s_lock; }
 static bool draw_picture(void *c, void *win, void *ren, const uint32_t *argb, int w, int h) { (void)c; return rcr_crt_draw(win, ren, argb, w, h); }
 static void picture_lost(void *c, bool gone) { (void)c; rcr_crt_lost(gone); }
@@ -341,6 +361,7 @@ static CycHostExtras s_extras = {
     .prefer_opengl = true, .draw_picture = draw_picture, .picture_lost = picture_lost, .lock_to_display = lock_to_display,
     .input = input, .power_on = power_on, .state_loaded = state_loaded, .frame_begin = frame_begin, .frame_end = frame_end,
     .audio_mix = audio_mix, .ui_is_open = ui_is_open, .ui_render = ui_render, .initial_fit_width = 426,
+    .input_profile = &MOVES, .pad_seen = pad_seen, .macro_ready = can_run,
     .options = OPTIONS, .option_count = sizeof OPTIONS / sizeof OPTIONS[0], .option = option,
 };
 const CycHostExtras *cyc_host_extras(void)

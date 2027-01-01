@@ -1,3 +1,216 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index a124900..c976fb4 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -9783,7 +9783,9 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+ 
+         // Rows shown follow the player's ACTIVE pad mode (Genesis 3-Button hides
+         // X/Y/Z/Mode); non-mode systems get their full button_count.
+-        const int nbtn = launcher_model_active_button_count(m, p);
++        const int nall = launcher_model_active_button_count(m, p);
++        // The host's own rows, where it heads them: a second grid below.
++        const int nbtn = m->virtual_button_heading ? nall - m->virtual_button_count : nall;
+ 
+         // Label column width is sized to the WIDEST label this system's spec
+         // actually uses (e.g. PSX's "Triangle") instead of a constant tuned
+@@ -9840,6 +9842,76 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+             if (cols < 1) cols = 1;
+             if (cols > 4) cols = 4;
+         }
++        auto draw_bind = [&](int b, float label_w, bool warn) {
++            ImGui::TableNextColumn();
++            ImGui::PushID(b);
++            bind_row_label(launcher_model_button_label(m, b), col(th.text_muted),
++                           label_w, chip_gap);
++            if (bpi >= 2) {
++                // Two chips per input: slot 0 primary, slot 1 alternate,
++                // both keyboard binds in the console's own store. No
++                // console ships this today — N64 left it when its gamepad
++                // half moved to the per-GUID store — but the store shape it
++                // serves (alternates per input) is not N64-specific.
++                for (int slot = 0; slot < bpi; ++slot) {
++                    if (slot) ImGui::SameLine(0, chip_gap);
++                    ImGui::PushID(slot);
++                    const bool cap = m->capturing && !m->capture_assist &&
++                                     m->capture_btn == b
++                                                  && m->capture_slot == slot;
++                    const char* txt = cap
++                        ? "[ press a key... ]"
++                        : (slot == 0 ? m->binds[p][b] : m->binds_alt[p][b]);
++                    if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
++                    if (ImGui::Button(txt, ImVec2(chip_w, 0)))
++                        launcher_model_begin_capture_slot(m, b, slot);
++                    if (cap) ImGui::PopStyleColor();
++                    ImGui::PopID();
++                }
++            } else if (pad_src) {
++                // GAMEPAD chip only: the player's source is a pad, so a key
++                // bind on this row would map something nothing reads.
++                for (int slot=0;slot<(gba_pad_alternates?2:1);++slot) {
++                if (slot) ImGui::SameLine(0,chip_gap);
++                ImGui::PushID(slot);
++                const bool cap_pad = m->capturing && m->capture_pad &&
++                                     !m->capture_assist && m->capture_btn == b && m->capture_slot==slot;
++                char settings_pad[48];
++                settings_pad_label(m->s.player_pad_bind[p][b],
++                                   settings_pad, sizeof settings_pad);
++                const char* pl = settings_player_binds
++                    ? settings_pad
++                    : (slot ? m->pad_binds_alt[p][b] : m->pad_binds[p][b]);
++                if (!pl[0]) pl="(unbound)";
++                if (cap_pad) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
++                else if (warn) ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
++                if (ImGui::Button(cap_pad ? "[ press a button... ]" : pl, ImVec2(chip_w, 0))) {
++                    launcher_model_begin_pad_capture(m, b);
++                    m->capture_slot=slot;
++                }
++                if (ImGui::IsItemHovered() && gba_pad_alternates)
++                    ImGui::SetTooltip("%s binding. Both inputs can be used independently.",slot?"Alternate":"Primary");
++                if (cap_pad || warn) ImGui::PopStyleColor();
++                ImGui::PopID();
++                }
++            } else {
++                // KEY chip only: keyboard is the source (or the console has
++                // no pad binds at all).
++                const bool cap_key = m->capturing && !m->capture_pad &&
++                                     !m->capture_assist && m->capture_btn == b;
++                if (cap_key) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
++                else if (warn) ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
++                const char* key_text = settings_player_binds
++                    ? settings_key_label(m->s.player_key_bind[p][b])
++                    : m->binds[p][b];
++                const char* key_prompt = m->has_mouse_button_binds
++                    ? "Press key or click" : "[ press a key... ]";
++                if (ImGui::Button(cap_key ? key_prompt : key_text, ImVec2(chip_w, 0)))
++                    launcher_model_begin_capture(m, b);
++                if (cap_key || warn) ImGui::PopStyleColor();
++            }
++            ImGui::PopID();
++        };
+         // Fixed-width columns, explicitly sized to cell_w: the default
+         // stretch policy divides available width evenly across `cols`
+         // regardless of our computed cell_w, which reintroduces the very
+@@ -9855,75 +9927,54 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                 const int b = vertical
+                     ? order[(cell % order_cols) * order_rows + (cell / order_cols)]
+                     : cell;
+-                ImGui::TableNextColumn();
+-                ImGui::PushID(b);
+-                bind_row_label(launcher_model_button_label(m, b), col(th.text_muted),
+-                               label_col_w, chip_gap);
+-                if (bpi >= 2) {
+-                    // Two chips per input: slot 0 primary, slot 1 alternate,
+-                    // both keyboard binds in the console's own store. No
+-                    // console ships this today — N64 left it when its gamepad
+-                    // half moved to the per-GUID store — but the store shape it
+-                    // serves (alternates per input) is not N64-specific.
+-                    for (int slot = 0; slot < bpi; ++slot) {
+-                        if (slot) ImGui::SameLine(0, chip_gap);
+-                        ImGui::PushID(slot);
+-                        const bool cap = m->capturing && !m->capture_assist &&
+-                                         m->capture_btn == b
+-                                                      && m->capture_slot == slot;
+-                        const char* txt = cap
+-                            ? "[ press a key... ]"
+-                            : (slot == 0 ? m->binds[p][b] : m->binds_alt[p][b]);
+-                        if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-                        if (ImGui::Button(txt, ImVec2(chip_w, 0)))
+-                            launcher_model_begin_capture_slot(m, b, slot);
+-                        if (cap) ImGui::PopStyleColor();
+-                        ImGui::PopID();
+-                    }
+-                } else if (pad_src) {
+-                    // GAMEPAD chip only: the player's source is a pad, so a key
+-                    // bind on this row would map something nothing reads.
+-                    for (int slot=0;slot<(gba_pad_alternates?2:1);++slot) {
+-                    if (slot) ImGui::SameLine(0,chip_gap);
+-                    ImGui::PushID(slot);
+-                    const bool cap_pad = m->capturing && m->capture_pad &&
+-                                         !m->capture_assist && m->capture_btn == b && m->capture_slot==slot;
+-                    char settings_pad[48];
+-                    settings_pad_label(m->s.player_pad_bind[p][b],
+-                                       settings_pad, sizeof settings_pad);
+-                    const char* pl = settings_player_binds
+-                        ? settings_pad
+-                        : (slot ? m->pad_binds_alt[p][b] : m->pad_binds[p][b]);
+-                    if (!pl[0]) pl="(unbound)";
+-                    if (cap_pad) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-                    if (ImGui::Button(cap_pad ? "[ press a button... ]" : pl, ImVec2(chip_w, 0))) {
+-                        launcher_model_begin_pad_capture(m, b);
+-                        m->capture_slot=slot;
+-                    }
+-                    if (ImGui::IsItemHovered() && gba_pad_alternates)
+-                        ImGui::SetTooltip("%s binding. Both inputs can be used independently.",slot?"Alternate":"Primary");
+-                    if (cap_pad) ImGui::PopStyleColor();
+-                    ImGui::PopID();
+-                    }
+-                } else {
+-                    // KEY chip only: keyboard is the source (or the console has
+-                    // no pad binds at all).
+-                    const bool cap_key = m->capturing && !m->capture_pad &&
+-                                         !m->capture_assist && m->capture_btn == b;
+-                    if (cap_key) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-                    const char* key_text = settings_player_binds
+-                        ? settings_key_label(m->s.player_key_bind[p][b])
+-                        : m->binds[p][b];
+-                    const char* key_prompt = m->has_mouse_button_binds
+-                        ? "Press key or click" : "[ press a key... ]";
+-                    if (ImGui::Button(cap_key ? key_prompt : key_text, ImVec2(chip_w, 0)))
+-                        launcher_model_begin_capture(m, b);
+-                    if (cap_key) ImGui::PopStyleColor();
+-                }
+-                ImGui::PopID();
++                draw_bind(b, label_col_w, false);
+             }
+             ImGui::EndTable();
+         }
++        if (nall > nbtn) {
++            ImGui::Spacing();
++            ImGui::TextColored(col(th.text_muted), "%s", m->virtual_button_heading);
++            // All in one line, each column as wide as its own label, where that fits; else a grid.
++            const float gap_w = 2.0f * ImGui::GetStyle().CellPadding.x;
++            const float chips_w = cell_w - label_col_w;
++            auto own_label = [&](int b) {
++                const float w = ImGui::CalcTextSize(launcher_model_button_label(m, b)).x + px(20.0f);
++                return w > px(70.0f) ? w : px(70.0f);
++            };
++            float label_w = 0.0f, line_w = 0.0f;
++            for (int b = nbtn; b < nall; ++b) {
++                const float w = own_label(b);
++                if (w > label_w) label_w = w;
++                line_w += w + chips_w + gap_w;
++            }
++            const float room_w = ImGui::GetContentRegionAvail().x;
++            const bool one_line = line_w - px(16.0f) <= room_w;
++            int own_cols = one_line ? nall - nbtn : (int)(room_w / (label_w + chips_w + gap_w));
++            if (own_cols < 1) own_cols = 1;
++            // A host shortcut on the same key or button goes first, and this row does nothing then.
++            auto shortcut_on = [&](int b) -> const char* {
++                const int bound = pad_src ? m->s.player_pad_bind[p][b] : m->s.player_key_bind[p][b];
++                for (int i = 0; settings_player_binds && bound > 0 && m->assist_binding_labels && i < m->assist_binding_count; ++i)
++                    if ((pad_src ? m->s.assist_pad_bind[i] : m->s.assist_key_bind[i]) == bound) return m->assist_binding_labels[i];
++                return nullptr;
++            };
++            if (ImGui::BeginTable("host_binds", own_cols, ImGuiTableFlags_SizingFixedFit)) {
++                for (int c = 0; c < own_cols; ++c)
++                    ImGui::TableSetupColumn(nullptr, ImGuiTableColumnFlags_WidthFixed,
++                                            (one_line ? own_label(nbtn + c) : label_w) + chips_w);
++                for (int b = nbtn; b < nall; ++b)
++                    draw_bind(b, one_line ? own_label(b) : label_w, shortcut_on(b) != nullptr);
++                ImGui::EndTable();
++            }
++            for (int b = nbtn; b < nall; ++b) {
++                const char* other = shortcut_on(b);
++                if (!other) continue;
++                char pad_text[112];
++                settings_pad_label(m->s.player_pad_bind[p][b], pad_text, sizeof pad_text);
++                ImGui::TextColored(col(th.warn), "%s is already \"%s\" under HOST SHORTCUTS. Change one of them.",
++                                   pad_src ? pad_text : settings_key_label(m->s.player_key_bind[p][b]), other);
++            }
++        }
+         ImGui::Spacing();
+ 
+         /* ---- Auto Map All -------------------------------------------------
 diff --git a/src/common/launcher_cover.c b/src/common/launcher_cover.c
 index e1e50f1..e5a76ce 100644
 --- a/src/common/launcher_cover.c
@@ -25,3 +238,49 @@ index e1e50f1..e5a76ce 100644
  
  /* ---- one whole fetch ---- */
  
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index faa2b6d..fe272d2 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -1039,6 +1039,7 @@ void launcher_model_init(LauncherModel* m,
+         int room = LNG_MAX_BUTTONS - m->profile->controller.button_count;
+         if (room > 0) {
+             m->virtual_button_labels = game->virtual_button_labels;
++            m->virtual_button_heading = game->virtual_button_heading;
+             m->virtual_button_count = clampi(game->virtual_button_count, 0, room);
+         }
+     }
+diff --git a/src/common/launcher_model.h b/src/common/launcher_model.h
+index 1825ef8..3bb59b5 100644
+--- a/src/common/launcher_model.h
++++ b/src/common/launcher_model.h
+@@ -578,6 +578,7 @@ typedef struct {
+     /* GameInfo.virtual_button_*: extra per-player gameplay rows after the
+      * profile's buttons (settings_bindings, mode-less profiles only). */
+     const char* const* virtual_button_labels;
++    const char* virtual_button_heading;
+     int virtual_button_count;
+     const char* const* assist_binding_labels;
+     int assist_binding_count;
+diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
+index 7ae9fe7..68fdd86 100644
+--- a/src/recomp_launcher.h
++++ b/src/recomp_launcher.h
+@@ -3371,6 +3371,9 @@ typedef struct RecompLauncherCGameInfo {
+      * or the keyboard or controller has selected it. NULL: no marker. */
+     const char* rom_browse_help;
+     const char* rom_directory_help;
++    /* Optional: the virtual buttons get a grid of their own under this line,
++     * and Auto Map All leaves them alone. NULL: they follow the profile's. */
++    const char* virtual_button_heading;
+ } RecompLauncherCGameInfo;
+ #define RECOMP_LAUNCHER_HAS_ROM_DIRECTORY_LABEL 1
+ #define RECOMP_LAUNCHER_HAS_ROM_BROWSE_HELP 1
+@@ -3387,6 +3390,7 @@ typedef struct RecompLauncherCGameInfo {
+ #define RECOMP_LAUNCHER_HAS_SELECTION_PREPARATION 1
+ #define RECOMP_LAUNCHER_HAS_SYSTEM_MEDIA_KEY_OPTIONS 1
+ #define RECOMP_LAUNCHER_HAS_VIRTUAL_BUTTONS 1
++#define RECOMP_LAUNCHER_HAS_VIRTUAL_BUTTON_HEADING 1
+ #define RECOMP_LAUNCHER_HAS_HOST_CARD_PATHS 1
+ #define RECOMP_LAUNCHER_HAS_NATIVE_SAVE_BYTES 1
+ #define RECOMP_LAUNCHER_HAS_ASSIST_KEY_MASK 1
