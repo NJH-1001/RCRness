@@ -35,6 +35,9 @@ time.sleep(12)
 running = window.poll() is None
 window.kill()
 window.wait()
+if not running:
+    newest = max((folder / 'diagnostics').glob('*.log'), key=lambda p: p.stat().st_mtime)
+    print('exit code', window.returncode, newest.read_text(errors='replace')[-3000:])
 assert running, 'the launcher closed by itself'
 print('PASS: the launcher')
 

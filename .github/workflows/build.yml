@@ -43,6 +43,14 @@ jobs:
         run: |
           powershell -NoProfile -Command "Expand-Archive kit/RCRness-source.zip $env:LOCALAPPDATA/RCRness"
           powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\RCRness\RCRness-source\build.ps1" -Rom "%CD%\kit\test.nes" -AcceptToolLicenses -TestRom
+      - name: Software OpenGL (this machine has none; only for the test)
+        shell: bash
+        run: |
+          curl -sSfLo mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          echo "13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c  mesa.7z" | sha256sum -c
+          7z x -y -omesa mesa.7z 'x64/*' > /dev/null
+          cd "$(cygpath "$LOCALAPPDATA")/RCRness/RCRness-source"
+          for folder in build-public build-work/game; do cp "$GITHUB_WORKSPACE"/mesa/x64/{opengl32,libgallium_wgl}.dll $folder/; done
       - name: Start it
         shell: bash
         run: |
