@@ -1,0 +1,27 @@
+diff --git a/src/common/launcher_cover.c b/src/common/launcher_cover.c
+index e1e50f1..e5a76ce 100644
+--- a/src/common/launcher_cover.c
++++ b/src/common/launcher_cover.c
+@@ -581,6 +581,14 @@ static int cover_fetch_with(const cover_tool_char* tool, const char* url, const
+     return (ran && code == 404) ? 1 : 2;
+ }
+ 
++#ifdef RECOMP_UI_NO_COVER_TOOL
++/* A build that fetches no covers carries nothing that starts curl. */
++int launcher_cover_fetch_curl(void* ctx, const char* url, const char* dest) {
++    (void)ctx; (void)url; (void)dest;
++    return 3;
++}
++int launcher_cover_tool_available(void) { return 0; }
++#else
+ int launcher_cover_fetch_curl(void* ctx, const char* url, const char* dest) {
+     cover_tool_char tool[COVER_TOOL_CAP];
+ 
+@@ -593,6 +601,7 @@ int launcher_cover_tool_available(void) {
+     cover_tool_char tool[COVER_TOOL_CAP];
+     return cover_tool_path(tool, COVER_TOOL_CAP);
+ }
++#endif
+ 
+ /* ---- one whole fetch ---- */
+ 

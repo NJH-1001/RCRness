@@ -1,0 +1,27 @@
+# Fetched or built on your computer
+/nesrecomp/
+/recomp-ui/
+/build-*/
+/dist*/
+*.spec
+__pycache__/
+/bootstrap/source-kit.zip
+
+# Never in this repository: the game, code made from it, or anything from playing it
+*.nes
+*.bin
+*.sav
+*.srm
+*.state
+*.exe
+*.dll
+*.pdb
+*.obj
+*.zip
+generated/
+roms/
+private/
+saves/
+diagnostics/
+achievements.txt
+*.log

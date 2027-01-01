@@ -1,0 +1,60 @@
+format_version = 1
+id = "rcr.crt"
+version = "1.0.0"
+name = "CRT display filters"
+author = "Filter data: TrashUncle, Tonurics, Soltan_G42 and the MiSTer FPGA community"
+description = "The JVC and Sony Trinitron display presets from MiSTer FPGA: scanlines, gamma and shadow mask. Best at 1080p or higher, in fullscreen."
+license = "See the MiSTer-devel repositories"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "crt"
+name = "CRT filter"
+description = "Show the game as an old television would. Off is a clean, sharp picture."
+group = "Display"
+default_enabled = false
+
+[[plugin]]
+feature = "crt"
+id = "rcr.crt"
+
+[[option]]
+feature = "crt"
+id = "display"
+label = "Television"
+type = "choice"
+default = "trinitron"
+[[option.choice]]
+value = "trinitron"
+label = "Sony Trinitron"
+[[option.choice]]
+value = "jvc"
+label = "JVC"
+
+[[option]]
+feature = "crt"
+id = "shape"
+label = "Picture shape"
+type = "choice"
+default = "tv"
+[[option.choice]]
+value = "tv"
+label = "4:3 television"
+[[option.choice]]
+value = "pixel"
+label = "8:7 NES pixels"
+[[option.choice]]
+value = "square"
+label = "Square pixels"
+
+[[option]]
+feature = "crt"
+id = "mask"
+label = "Shadow mask"
+type = "boolean"
+default = true

@@ -1,0 +1,180 @@
+format_version = 1
+
+[[package]]
+id = "nesrecomp.developer.replay"
+version = "1.0.0"
+
+[[package]]
+id = "nesrecomp.slowdown"
+version = "1.0.0"
+
+[[package]]
+id = "nesrecomp.widescreen"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.achievements"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.captains"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.cheats"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.crt"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.fight"
+version = "1.0.0"
+
+[[package]]
+id = "rcr.picture"
+version = "1.0.0"
+
+[[feature]]
+package_id = "nesrecomp.developer.replay"
+id = "replay-capture"
+enabled = false
+
+[[feature]]
+package_id = "nesrecomp.slowdown"
+id = "slowdown"
+enabled = true
+
+[[feature]]
+package_id = "nesrecomp.widescreen"
+id = "widescreen"
+enabled = true
+
+[feature.values]
+aspect = "fit"
+
+[[feature]]
+package_id = "rcr.achievements"
+id = "achievements"
+enabled = true
+
+[feature.values]
+with-cheats = "false"
+sound = "true"
+
+[[feature]]
+package_id = "rcr.captains"
+id = "captains"
+enabled = false
+
+[feature.values]
+often = "sometimes"
+
+[[feature]]
+package_id = "rcr.fight"
+id = "hp-bars"
+enabled = true
+
+[feature.values]
+names = "true"
+
+[[feature]]
+package_id = "rcr.fight"
+id = "damage-numbers"
+enabled = true
+
+[[feature]]
+package_id = "rcr.fight"
+id = "combo"
+enabled = true
+
+[[feature]]
+package_id = "rcr.picture"
+id = "clean-sprites"
+enabled = true
+
+[[feature]]
+package_id = "rcr.picture"
+id = "motion60"
+enabled = true
+
+[[feature]]
+package_id = "rcr.picture"
+id = "display-lock"
+enabled = true
+
+[[feature]]
+package_id = "rcr.crt"
+id = "crt"
+enabled = false
+
+[feature.values]
+display = "trinitron"
+mask = "true"
+shape = "tv"
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-health"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-will"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-one-hit"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-money"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-stats"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-techniques"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-moon"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-speed"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-friends"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-purse"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-coins"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-grip"
+enabled = false
+
+[[feature]]
+package_id = "rcr.cheats"
+id = "cheat-pickup"
+enabled = false

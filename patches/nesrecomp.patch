@@ -1,0 +1,791 @@
+diff --git a/common/nes_cart.h b/common/nes_cart.h
+index be2d672..b405383 100644
+--- a/common/nes_cart.h
++++ b/common/nes_cart.h
+@@ -145,6 +145,16 @@ static inline void nes_cart_known_dump(NesCartInfo *c, const uint8_t *data, size
+         return;
+     }
+ 
++    /* River City Ransom (USA), TLROM without PRG RAM. Headers of good copies
++     * differ. All of this is in the machine state, and both players of a
++     * match need the same, so it does not depend on which copy they have. */
++    if (c->mapper == 4 && c->prg_size == 131072 && c->chr_size == 131072 && len == 262144 && nes_crc32(0, data, len) == 0xE9C387ECu) {
++        c->nes2 = 1;
++        c->prg_ram = c->prg_nvram = c->chr_ram = c->chr_nvram = 0;
++        c->submapper = c->four_screen = c->vertical = c->battery = c->timing = c->console = 0;
++        return;
++    }
++
+     bool ambiguous = !c->nes2 || ((c->mapper == 210 || c->mapper == 185) && !c->submapper);
+     if (ambiguous) {
+         uint32_t crc = nes_crc32(0, data, len);
+diff --git a/runner/cyc/cyc.cmake b/runner/cyc/cyc.cmake
+index 583f321..ae5f7e5 100644
+--- a/runner/cyc/cyc.cmake
++++ b/runner/cyc/cyc.cmake
+@@ -307,6 +307,24 @@ function(nesrecomp_cyc_enable_sdl target)
+         target_link_libraries(${target} PRIVATE "$<$<BOOL:${_nes_tcp}>:ws2_32>")
+     endif()
+     target_link_libraries(${target} PRIVATE SDL2::SDL2)
++    # Controllers through SDL3's gamepad API when its headers are here
++    # (cyc_pads.h). The library is loaded at run time, never linked: SDL2 and
++    # SDL3 export the same names.
++    target_sources(${target} PRIVATE ${NESRECOMP_CYC_DIR}/cyc_pads.c)
++    find_package(SDL3 CONFIG QUIET)
++    if(TARGET SDL3::Headers)
++        set_property(SOURCE "${NESRECOMP_CYC_DIR}/cyc_pads.c" APPEND PROPERTY COMPILE_DEFINITIONS CYC_WITH_SDL3_PADS=1)
++        get_target_property(_nes_sdl3_inc SDL3::Headers INTERFACE_INCLUDE_DIRECTORIES)
++        set_property(SOURCE "${NESRECOMP_CYC_DIR}/cyc_pads.c" APPEND PROPERTY INCLUDE_DIRECTORIES ${_nes_sdl3_inc})
++        target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
++        if(WIN32 AND TARGET SDL3::SDL3-shared)
++            add_custom_command(TARGET ${target} POST_BUILD
++                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3-shared> $<TARGET_FILE_DIR:${target}>)
++        endif()
++        message(STATUS "${target}: controllers through SDL3 ${SDL3_VERSION}")
++    else()
++        message(STATUS "${target}: SDL3 headers not found, controllers through SDL2")
++    endif()
+     if(NESRECOMP_SHADER_PRESET_DIR AND NOT (ANDROID OR EMSCRIPTEN))
+         if(NOT IS_DIRECTORY "${NESRECOMP_SHADER_PRESET_DIR}")
+             message(FATAL_ERROR "NESRECOMP_SHADER_PRESET_DIR does not name a preset directory")
+diff --git a/runner/cyc/cyc_diagnostics.c b/runner/cyc/cyc_diagnostics.c
+index 555d620..f21ebea 100644
+--- a/runner/cyc/cyc_diagnostics.c
++++ b/runner/cyc/cyc_diagnostics.c
+@@ -286,8 +286,10 @@ bool cyc_diagnostics_enable(void)
+ #ifdef _WIN32
+     s_log_handle = (HANDLE)_get_osfhandle(fd);
+     s_shutdown = s_crashing = 0;
++#ifndef NESRECOMP_NO_MINIDUMP /* a build may keep the crash line in the log and write no memory dump */
+     s_dbghelp = LoadLibraryW(L"dbghelp.dll");
+     s_dump_writer = s_dbghelp ? (DumpWriter)GetProcAddress(s_dbghelp, "MiniDumpWriteDump") : NULL;
++#endif
+     s_request = CreateEventW(NULL, FALSE, FALSE, NULL);
+     s_done = CreateEventW(NULL, FALSE, FALSE, NULL);
+     s_worker = s_request && s_done ? CreateThread(NULL, 0, dump_worker, NULL, 0, NULL) : NULL;
+diff --git a/runner/cyc/cyc_host_extras.h b/runner/cyc/cyc_host_extras.h
+index 00ba6bf..6a1023c 100644
+--- a/runner/cyc/cyc_host_extras.h
++++ b/runner/cyc/cyc_host_extras.h
+@@ -151,6 +151,19 @@ typedef struct CycHostExtras {
+      * hook is omitted; an enabled unavailable hook is a startup error. This
+      * does not restrict ordinary guarded image/RAM mods. */
+     bool (*function_hook_supported)(void *ctx, const char *id);
++    /* The game may paint its picture itself, with its own shaders. The window
++     * then prefers SDL's OpenGL renderer. draw_picture gets the SDL_Window,
++     * the SDL_Renderer (cleared, nothing pending) and the picture; it paints
++     * into the whole drawable and restores every GL state it changed. False
++     * asks for the ordinary output. picture_lost: the renderer is going away
++     * (context_gone: its context is already lost). */
++    bool prefer_opengl;
++    bool (*draw_picture)(void *ctx, void *window, void *renderer, const uint32_t *argb, int width, int height);
++    void (*picture_lost)(void *ctx, bool context_gone);
++    /* Read every frame: with VSync on and a display at a multiple of 60 Hz,
++     * let the display set the pace, one machine frame per 1/60 s, instead of
++     * the console's 60.0988 Hz. Nothing is skipped or shown twice then. */
++    bool (*lock_to_display)(void *ctx);
+ } CycHostExtras;
+ 
+ const CycHostExtras *cyc_host_extras(void);
+diff --git a/runner/cyc/cyc_net.c b/runner/cyc/cyc_net.c
+index f13d924..2f95833 100644
+--- a/runner/cyc/cyc_net.c
++++ b/runner/cyc/cyc_net.c
+@@ -23,7 +23,12 @@ static bool s_replay,s_guest;
+ static int s_width=256,s_offline_mode=-1,s_offline_width;
+ static Uint64 s_tick_start;
+ static uint8_t *s_storage;
+-static int width_get(char *out,int cap){return snprintf(out,(size_t)cap,"%d",cyc_video_width());}
++/* Fit has no window to follow yet when the room is sealed: 16:9 then, the same for everybody. */
++static int width_get(char *out,int cap){
++    int w=0,h=0,width=cyc_video_width();cyc_video_drawable_size(&w,&h);
++    if(cyc_video_mode()==NES_VIDEO_FIT&&(!w||!h))width=nes_video_geometry_width_for(NES_VIDEO_16_9,0,0);
++    return snprintf(out,(size_t)cap,"%d",width);
++}
+ static int width_apply(const char *v) {
+     char *end;long n=strtol(v,&end,10);
+     if(end==v||*end||n<256||n>864||(n&1))return 0;
+diff --git a/runner/cyc/cyc_pads.c b/runner/cyc/cyc_pads.c
+new file mode 100644
+index 0000000..a9b8da3
+--- /dev/null
++++ b/runner/cyc/cyc_pads.c
+@@ -0,0 +1,165 @@
++/* cyc_pads.c - see cyc_pads.h. Only SDL3's headers here, and no import of its
++ * library: every function comes from the loaded module. */
++#include "cyc_pads.h"
++#include <stddef.h>
++
++#ifdef CYC_WITH_SDL3_PADS
++#include <SDL3/SDL_error.h>
++#include <SDL3/SDL_gamepad.h>
++#include <SDL3/SDL_guid.h>
++#include <SDL3/SDL_init.h>
++#include <SDL3/SDL_joystick.h>
++#include <SDL3/SDL_stdinc.h>
++#include <SDL3/SDL_version.h>
++#include <stdio.h>
++#include <string.h>
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++typedef HMODULE Module;
++static Module module_open(void) { return LoadLibraryW(L"SDL3.dll"); }
++static void *module_symbol(Module m, const char *n) { return (void *)(uintptr_t)GetProcAddress(m, n); }
++#else
++#include <dlfcn.h>
++typedef void *Module;
++static Module module_open(void)
++{
++#ifdef __APPLE__
++    Module m = dlopen("libSDL3.0.dylib", RTLD_NOW | RTLD_LOCAL);
++#else
++    Module m = dlopen("libSDL3.so.0", RTLD_NOW | RTLD_LOCAL);
++#endif
++    return m;
++}
++static void *module_symbol(Module m, const char *n) { return dlsym(m, n); }
++#endif
++
++#define SDL3_FUNCTIONS(X) \
++    X(bool, InitSubSystem, (SDL_InitFlags)) X(void, QuitSubSystem, (SDL_InitFlags)) X(int, GetVersion, (void)) \
++    X(const char *, GetError, (void)) X(void, free, (void *)) X(void, UpdateGamepads, (void)) \
++    X(SDL_JoystickID *, GetGamepads, (int *)) X(SDL_Gamepad *, OpenGamepad, (SDL_JoystickID)) \
++    X(void, CloseGamepad, (SDL_Gamepad *)) X(bool, GamepadConnected, (SDL_Gamepad *)) \
++    X(const char *, GetGamepadName, (SDL_Gamepad *)) X(SDL_GamepadType, GetGamepadType, (SDL_Gamepad *)) \
++    X(const char *, GetGamepadStringForType, (SDL_GamepadType)) X(SDL_GUID, GetGamepadGUIDForID, (SDL_JoystickID)) \
++    X(void, GUIDToString, (SDL_GUID, char *, int)) X(bool, GetGamepadButton, (SDL_Gamepad *, SDL_GamepadButton)) \
++    X(Sint16, GetGamepadAxis, (SDL_Gamepad *, SDL_GamepadAxis))
++static struct {
++#define DECLARE(ret, name, args) ret (SDLCALL *name) args;
++    SDL3_FUNCTIONS(DECLARE)
++#undef DECLARE
++} sdl3;
++
++static bool s_started;
++static char s_version[24] = "none";
++static CycPad s_pad[CYC_PADS_MAX];
++static SDL_Gamepad *s_handle[CYC_PADS_MAX];
++static int s_count;
++static char s_arrived[96], s_left[96];
++
++SDL_COMPILE_TIME_ASSERT(cyc_pads_axes, CYC_PADS_AXES == SDL_GAMEPAD_AXIS_COUNT);
++SDL_COMPILE_TIME_ASSERT(cyc_pads_buttons, SDL_GAMEPAD_BUTTON_COUNT <= 32);
++
++const char *cyc_pads_version(void) { return s_version; }
++
++bool cyc_pads_start(void)
++{
++    if (s_started) return true;
++    static bool loaded;
++    if (!loaded) {
++        Module m = module_open();
++        if (!m) { fprintf(stderr, "[cyc input] SDL3 is not here; controllers use SDL2\n"); return false; }
++#define LOAD(ret, name, args) \
++        if (!(sdl3.name = (ret (SDLCALL *) args)module_symbol(m, "SDL_" #name))) { \
++            fprintf(stderr, "[cyc input] SDL3 lacks SDL_" #name "; controllers use SDL2\n"); return false; }
++        SDL3_FUNCTIONS(LOAD)
++#undef LOAD
++        loaded = true;
++    }
++    if (!sdl3.InitSubSystem(SDL_INIT_GAMEPAD)) {
++        fprintf(stderr, "[cyc input] SDL3 gamepads: %s; controllers use SDL2\n", sdl3.GetError());
++        return false;
++    }
++    const int v = sdl3.GetVersion();
++    snprintf(s_version, sizeof s_version, "%d.%d.%d", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
++    s_started = true;
++    return true;
++}
++
++void cyc_pads_stop(void)
++{
++    if (!s_started) return;
++    for (int i = 0; i < s_count; ++i) sdl3.CloseGamepad(s_handle[i]);
++    s_count = 0;
++    sdl3.QuitSubSystem(SDL_INIT_GAMEPAD);
++    s_started = false;
++}
++
++bool cyc_pads_refresh(const char **arrived, const char **left)
++{
++    if (arrived) *arrived = NULL;
++    if (left) *left = NULL;
++    if (!s_started) return false;
++    bool changed = false;
++    int n = 0;
++    SDL_JoystickID *ids = sdl3.GetGamepads(&n);
++    for (int i = 0; i < s_count;) {
++        bool here = sdl3.GamepadConnected(s_handle[i]);
++        if (here) { i++; continue; }
++        snprintf(s_left, sizeof s_left, "%s", s_pad[i].name);
++        printf("[cyc input] SDL3 controller %d disconnected: %s\n", i + 1, s_left);
++        sdl3.CloseGamepad(s_handle[i]);
++        for (int k = i + 1; k < s_count; ++k) { s_pad[k - 1] = s_pad[k]; s_handle[k - 1] = s_handle[k]; }
++        s_count--;
++        changed = true;
++        if (left) *left = s_left;
++    }
++    for (int k = 0; ids && k < n && s_count < CYC_PADS_MAX; ++k) {
++        bool known = false;
++        for (int i = 0; i < s_count; ++i) known |= s_pad[i].id == ids[k];
++        if (known) continue;
++        SDL_Gamepad *h = sdl3.OpenGamepad(ids[k]);
++        if (!h) continue;
++        CycPad *p = &s_pad[s_count];
++        memset(p, 0, sizeof *p);
++        p->id = ids[k];
++        const char *name = sdl3.GetGamepadName(h), *kind = sdl3.GetGamepadStringForType(sdl3.GetGamepadType(h));
++        snprintf(p->name, sizeof p->name, "%s", name && *name ? name : "Controller");
++        snprintf(p->kind, sizeof p->kind, "%s", kind ? kind : "standard");
++        sdl3.GUIDToString(sdl3.GetGamepadGUIDForID(ids[k]), p->guid, (int)sizeof p->guid);
++        s_handle[s_count++] = h;
++        snprintf(s_arrived, sizeof s_arrived, "%s", p->name);
++        printf("[cyc input] SDL3 controller %d: %s (%s, %s)\n", s_count, p->name, p->kind, p->guid);
++        changed = true;
++        if (arrived) *arrived = s_arrived;
++    }
++    sdl3.free(ids);
++    if (changed) fflush(stdout);
++    return changed;
++}
++
++int cyc_pads_read(const CycPad **pads)
++{
++    *pads = s_pad;
++    if (!s_started) return 0;
++    sdl3.UpdateGamepads();
++    for (int i = 0; i < s_count; ++i) {
++        CycPad *p = &s_pad[i];
++        p->buttons = 0;
++        for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; ++b)
++            if (sdl3.GetGamepadButton(s_handle[i], (SDL_GamepadButton)b)) p->buttons |= 1u << b;
++        for (int a = 0; a < CYC_PADS_AXES; ++a) p->axes[a] = sdl3.GetGamepadAxis(s_handle[i], (SDL_GamepadAxis)a);
++    }
++    return s_count;
++}
++#else
++bool cyc_pads_start(void) { return false; }
++void cyc_pads_stop(void) {}
++bool cyc_pads_refresh(const char **a, const char **l) { if (a) *a = NULL; if (l) *l = NULL; return false; }
++int  cyc_pads_read(const CycPad **p) { *p = NULL; return 0; }
++const char *cyc_pads_version(void) { return "none"; }
++#endif
+diff --git a/runner/cyc/cyc_pads.h b/runner/cyc/cyc_pads.h
+new file mode 100644
+index 0000000..3ebd8e1
+--- /dev/null
++++ b/runner/cyc/cyc_pads.h
+@@ -0,0 +1,37 @@
++/* cyc_pads.h - game controllers through SDL3's gamepad API.
++ *
++ * The window itself may run on SDL2 (or on SDL3 behind sdl2-compat). This
++ * module talks to SDL3 directly (SDL_GetGamepads, SDL_OpenGamepad,
++ * SDL_GetGamepadButton / Axis: https://wiki.libsdl.org/SDL3/CategoryGamepad),
++ * loaded at run time so both libraries' symbols can live in one program. With
++ * sdl2-compat beside it, everything shares the one SDL3 instance. Button and
++ * axis numbers are the same in both libraries, so the host's bindings apply.
++ *
++ * cyc_pads_start() returns false when SDL3 is missing; the host then keeps its
++ * SDL2 controller code. */
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++#define CYC_PADS_MAX 8
++#define CYC_PADS_AXES 6
++typedef struct {
++    uint32_t id;                     /* SDL3 instance */
++    char     guid[40], name[96], kind[32];
++    uint32_t buttons;                /* bit n: SDL_GamepadButton n */
++    int16_t  axes[CYC_PADS_AXES];
++} CycPad;
++bool cyc_pads_start(void);
++void cyc_pads_stop(void);
++/* Open what is new, close what is gone; a pad that stays keeps its place, so
++ * players do not swap when another controller comes or goes. True if the set
++ * changed; *arrived / *left (may be NULL) then point at a name or are NULL. */
++bool cyc_pads_refresh(const char **arrived, const char **left);
++/* Fresh state of every open pad, right now. Returns their number. */
++int  cyc_pads_read(const CycPad **pads);
++const char *cyc_pads_version(void);
++#ifdef __cplusplus
++}
++#endif
+diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
+index f9014c4..f8d4444 100644
+--- a/runner/cyc/cyc_sdl.c
++++ b/runner/cyc/cyc_sdl.c
+@@ -69,6 +69,7 @@
+ #include "cyc_settings.h"
+ #include "cyc_interpolation.h"
+ #include "cyc_shader.h"
++#include "cyc_pads.h"
+ #ifdef NESRECOMP_CYCLE_HDPACK
+ #include "cyc_hdpack.h"
+ #include "cyc_hd_gpu.h"
+@@ -442,11 +443,66 @@ static bool renderer_vsync(bool enabled)
+     return false;
+ }
+ 
++/* ---- the display as the clock (cyc_host_extras.h lock_to_display) ----
++ * Presents block on VSync, so one present per frame (k of them on a k x 60 Hz
++ * display) is the pace. The lock is dropped for a while whenever the measured
++ * pace is not about 60 a second: a driver that ignores VSync, a covered
++ * window, or a machine too slow for it. The host's own timer takes over then. */
++static struct {
++    int    presents;            /* per frame; 0: not locked */
++    int    settle, count, unblocked, failures;
++    Uint64 since, retry;
++    uint64_t frames;
++} s_lock_display;
++
++static double s_fake_vsync;     /* NESRECOMP_FAKE_VSYNC=Hz */
++
++static int display_presents(void)
++{
++    if (s_fake_vsync > 0) return 1;
++    SDL_DisplayMode mode;
++    const int d = SDL_GetWindowDisplayIndex(s_win);
++    if (d < 0 || SDL_GetCurrentDisplayMode(d, &mode) || mode.refresh_rate < 58) return 0;
++    const int k = (mode.refresh_rate + 30) / 60;
++    return k >= 1 && k <= 4 && abs(mode.refresh_rate - k * 60) <= k ? k : 0;
++}
++
++static void lock_display_update(bool want, Uint64 now, Uint64 freq, double frame_seconds)
++{
++    if (!want) { s_lock_display.presents = s_lock_display.count = 0; return; }
++    if (!s_lock_display.presents) {
++        if (now < s_lock_display.retry) return;
++        s_lock_display.presents = display_presents();
++        s_lock_display.settle = 30;                     /* the queue fills first */
++        s_lock_display.count = s_lock_display.unblocked = 0;
++        if (!s_lock_display.presents) s_lock_display.retry = now + 5 * freq;
++        return;
++    }
++    s_lock_display.frames++;
++    if (s_lock_display.settle) { s_lock_display.settle--; s_lock_display.since = now; s_lock_display.count = s_lock_display.unblocked = 0; return; }
++    if (++s_lock_display.count < 60) return;
++    const double pace = (double)(now - s_lock_display.since) / (double)freq / 60.0 / frame_seconds;
++    const int free_running = s_lock_display.unblocked;
++    s_lock_display.since = now;
++    s_lock_display.count = s_lock_display.unblocked = 0;
++    if (free_running > 20 || pace < 0.97 || pace > 1.06) {
++        if (++s_lock_display.failures <= 3)
++            cyc_diagnostics_note("display lock: %.2f Hz, %d of 60 presents did not wait for the display; the timer sets the pace",
++                                 1.0 / (pace * frame_seconds), free_running);
++        s_lock_display.presents = 0;
++        s_lock_display.retry = now + (Uint64)(s_lock_display.failures < 6 ? 10 << s_lock_display.failures : 600) * freq;
++    } else if (s_lock_display.failures >= 0) {
++        cyc_diagnostics_note("display lock: on, %.3f Hz", 1.0 / (pace * frame_seconds));
++        s_lock_display.failures = -1;                   /* say it once */
++    }
++}
++
+ static bool create_renderer(void)
+ {
+     s_vsync_supported = s_vsync_active = false;
+     int preferred=-1;
+     bool prefer_gl = cyc_shader_available() && s_set.shader_path[0];
++    prefer_gl = prefer_gl || (s_extras && s_extras->prefer_opengl);
+ #ifdef NESRECOMP_CYCLE_HDPACK
+     /* A configured pack can publish source jobs directly to this backend.
+      * Explicit driver selection and unsupported hosts retain their renderer. */
+@@ -732,8 +788,18 @@ static SDL_GameController *s_pads[CYC_INPUT_MAX_PADS];
+ static char s_pad_guid[CYC_INPUT_MAX_PADS][40];
+ static int  s_pad_count;
+ 
++static bool s_sdl3_pads;          /* cyc_pads.h reads the controllers */
++
+ static void open_pads(void)
+ {
++    if (s_sdl3_pads) {
++        const char *arrived, *left;
++        if (cyc_pads_refresh(&arrived, &left) && s_frames_done > 0) {
++            if (arrived) note("Controller connected", arrived);
++            else if (left) note("Controller disconnected", left);
++        }
++        return;
++    }
+     for (int i = 0; i < s_pad_count; ++i) SDL_GameControllerClose(s_pads[i]);
+     s_pad_count = 0;
+     for (int i = 0; i < SDL_NumJoysticks() && s_pad_count < CYC_INPUT_MAX_PADS; ++i) {
+@@ -769,6 +835,16 @@ static void read_frame(CycInputFrame *f)
+         keys[SDL_SCANCODE_RETURN]=keys[SDL_SCANCODE_KP_ENTER]=0;
+     f->keys = keys;
+     f->key_count = SDL_NUM_SCANCODES;
++    if (s_sdl3_pads) {
++        const CycPad *pads;
++        f->pad_count = cyc_pads_read(&pads);
++        for (int i = 0; i < f->pad_count; ++i) {
++            f->pad_buttons[i] = pads[i].buttons;
++            memcpy(f->pad_axes[i], pads[i].axes, sizeof f->pad_axes[i]);
++            f->pad_guid[i] = pads[i].guid;
++        }
++        return;
++    }
+     f->pad_count = s_pad_count;
+     for (int i = 0; i < s_pad_count; ++i) {
+         for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; ++b)
+@@ -1903,14 +1979,16 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
+         s_shader = cyc_shader_create(s_ren, s_set.shader_path);
+         if (!s_shader) fprintf(stderr, "[Video shader] unavailable; using standard SDL output\n");
+     }
+-    bool allow_shader = s_shader != NULL;
++    const bool title_drawn = !gpu_texture && pic && s_extras && s_extras->draw_picture &&
++        s_extras->draw_picture(s_extras->ctx, s_win, s_ren, pic, w, h);
++    bool allow_shader = s_shader != NULL && !title_drawn;
+ #ifndef CYC_WITH_RECOMP_UI
+     /* This fallback composites the drive toast into the picture texture. */
+     allow_shader = allow_shader && !toast_title;
+ #endif
+     bool shader_drawn = allow_shader &&
+         cyc_shader_draw(s_shader, s_win, s_ren, display_texture, &dst, s_set.linear_filter != 0);
+-    if (!shader_drawn)
++    if (!shader_drawn && !title_drawn)
+         rp_sdl2_copy(s_pres, display_texture, NULL, &dst, w, h, gpu_texture ? 0 : sharp_factor());
+     CycZapperState gun;
+     if (s_emu_frame_active) gun = s_present_zapper;
+@@ -2348,6 +2426,8 @@ int cyc_sdl_main(const char *title_in, int scale)
+ #endif
+ 
+     if (s_vpad_path && vpad_load(s_vpad_path)) vpad_attach();
++    s_sdl3_pads = cyc_pads_start();
++    cyc_diagnostics_note("controllers: %s %s", s_sdl3_pads ? "SDL3 gamepad API" : "SDL2", s_sdl3_pads ? cyc_pads_version() : "");
+ #if NESRECOMP_DEBUG_TCP
+     tcp_setup();
+ #endif
+@@ -2362,6 +2442,8 @@ int cyc_sdl_main(const char *title_in, int scale)
+     const double frame_seconds = cyc_host_frame_seconds();
+     const Uint64 freq = SDL_GetPerformanceFrequency();
+     CycFrameWait frame_wait=cyc_frame_wait_create();
++    s_fake_vsync = getenv("NESRECOMP_FAKE_VSYNC") ? atof(getenv("NESRECOMP_FAKE_VSYNC")) : 0;
++    memset(&s_lock_display, 0, sizeof s_lock_display);
+     /* Optional bounded QA capture of actual frame completions; no per-frame
+      * work beyond the null check in ordinary play. */
+     const char *pacing_path=getenv("NESRECOMP_PACING_LOG");
+@@ -2421,7 +2503,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+                     device = ev.type == SDL_CONTROLLERAXISMOTION ? ev.caxis.which : ev.cbutton.which;
+                     CycInputFrame ef; CycInputState es;
+                     read_frame(&ef); cyc_input_eval(&s_set.bind, &ef, &es);
+-                    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
++                    for (int p = 0; p < CYC_INPUT_PLAYERS && !s_sdl3_pads; ++p)
+                         if (es.player_pad[p] >= 0 && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(s_pads[es.player_pad[p]])) == device)
+                             player = p;
+                 }
+@@ -2437,6 +2519,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+             else if(ev.type==SDL_RENDER_TARGETS_RESET || ev.type==SDL_RENDER_DEVICE_RESET){
+                 cyc_shader_destroy(s_shader,ev.type==SDL_RENDER_DEVICE_RESET);
+                 s_shader=NULL;s_shader_tried=false;
++                if(s_extras && s_extras->picture_lost)s_extras->picture_lost(s_extras->ctx,ev.type==SDL_RENDER_DEVICE_RESET);
+ #ifdef NESRECOMP_CYCLE_HDPACK
+                 cyc_hd_gpu_destroy(s_hd_gpu,ev.type==SDL_RENDER_DEVICE_RESET);
+                 s_hd_gpu=NULL;s_hd_gpu_tried=s_gpu_picture=false;
+@@ -2711,6 +2794,10 @@ int cyc_sdl_main(const char *title_in, int scale)
+         cyc_interpolation_window(s_win);
+         const bool high_refresh=s_extras && s_extras->present_phase && s_extras->present_rate;
+         renderer_vsync(s_set.vsync && !unpaced && !high_refresh);
++        lock_display_update(s_vsync_active && !unpaced && !open && !inactive && !loading && !high_refresh && !online &&
++                            s_extras && s_extras->lock_to_display && s_extras->lock_to_display(s_extras->ctx),
++                            tnow, freq, frame_seconds);
++        if (s_lock_display.presents) next = tnow;       /* never late: the display decides */
+         bool present = cyc_frame_present_due(tnow, next, frame_ticks, shown,
+                                              s_vsync_active, unpaced || open || inactive);
+         if (present && !(unpaced && s_vsync_active) &&
+@@ -2743,6 +2830,26 @@ int cyc_sdl_main(const char *title_in, int scale)
+             }
+             Uint64 pace_before = SDL_GetPerformanceCounter();
+             SDL_RenderPresent(s_ren);
++            for (int k = 1; k < s_lock_display.presents; ++k) {   /* 120, 180, 240 Hz: the same picture again */
++                show(loading, toast_title, toast_body);
++                SDL_RenderPresent(s_ren);
++            }
++            if (s_fake_vsync > 0) {     /* QA: a display that blocks at this rate */
++                static Uint64 grid;
++                const Uint64 step = (Uint64)((double)freq / s_fake_vsync);
++                Uint64 t = SDL_GetPerformanceCounter();
++                if (!grid || t > grid + 8 * step) grid = t;
++                while (grid <= t) grid += step;
++                cyc_frame_wait_until(&frame_wait, grid, freq);
++            }
++            if (s_lock_display.presents) {
++                /* A present that did not wait must not let the game run fast. */
++                const Uint64 floor_at = shown + frame_ticks - frame_ticks / 64;
++                if (shown && SDL_GetPerformanceCounter() < floor_at) {
++                    s_lock_display.unblocked++;
++                    cyc_frame_wait_until(&frame_wait, floor_at, freq);
++                }
++            }
+             shown = SDL_GetPerformanceCounter();
+             /* from when this picture was handed over, so the hold itself adds nothing */
+             s_pic_due = steady ? pace_before + frame_ticks - freq / 5000 : 0;   /* creeps 0.2 ms a frame earlier */
+@@ -2795,6 +2902,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+             next = tnow;
+             continue;
+         }
++        if (s_lock_display.presents) { next = tnow; s_ib.on = false; continue; }
+         next += frame_ticks;
+         /* In-between pictures (cyc_host_extras.h present_rate). They are
+          * presentation only and give way to the next machine frame: the
+@@ -2887,6 +2995,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+     s_audio_dev = 0;
+     s_audio_rate = 0;
+     s_audio_device_rate = 0;
++    cyc_pads_stop();s_sdl3_pads=false;
+     for (int i = 0; i < s_pad_count; ++i) {
+         SDL_GameControllerClose(s_pads[i]);s_pads[i]=NULL;
+     }
+@@ -2898,6 +3007,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+     cyc_hd_gpu_destroy(s_hd_gpu,false);s_hd_gpu=NULL;
+ #endif
+     cyc_shader_destroy(s_shader,false);s_shader=NULL;s_shader_tried=false;
++    if(s_extras && s_extras->picture_lost)s_extras->picture_lost(s_extras->ctx,false);
+     pointer_hidden(false);   /* the launcher and the desktop get the pointer back */
+     rp_sdl2_destroy(s_pres);   /* before its renderer */
+     s_pres = NULL;
+diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
+index e2125b2..eb663e6 100644
+--- a/runner/cyc/cyc_ui_launcher.c
++++ b/runner/cyc/cyc_ui_launcher.c
+@@ -53,6 +53,31 @@ bool cyc_ui_cached_rom(const char *settings_path,char *out,size_t capacity) {
+     return out[0]!=0;
+ }
+ 
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++/* First start: the one .nes file beside the program is offered to the player
++ * (the launcher checks it like any other). Two or more: they choose. */
++static void rom_beside_program(const char *base,char *out,size_t capacity) {
++    char pattern[1100],found[MAX_PATH]="";
++    WIN32_FIND_DATAA file;
++    snprintf(pattern,sizeof pattern,"%s*.nes",base?base:"");
++    HANDLE h=FindFirstFileA(pattern,&file);
++    if(h==INVALID_HANDLE_VALUE)return;
++    int count=0;
++    do { count++;snprintf(found,sizeof found,"%s",file.cFileName); } while(FindNextFileA(h,&file));
++    FindClose(h);
++    if(count==1)snprintf(out,capacity,"%s%s",base?base:"",found);
++}
++#else
++static void rom_beside_program(const char *base,char *out,size_t capacity) { (void)base;(void)out;(void)capacity; }
++#endif
++
+ #ifndef CYC_GAME_PLAYERS
+ #define CYC_GAME_PLAYERS CYC_INPUT_PLAYERS
+ #endif
+@@ -425,6 +450,9 @@ static int start_launcher(CycSettings *settings, const char *settings_path, cons
+      * the launcher reopens with no image and the room asks for the ROM. */
+     static char in_rom[sizeof(out_rom)];
+     snprintf(in_rom, sizeof(in_rom), "%s", *rom_path ? *rom_path : "");
++    char remembered[1100];
++    if (!in_rom[0] && !cyc_ui_cached_rom(settings_path, remembered, sizeof(remembered)))
++        rom_beside_program(base, in_rom, sizeof(in_rom));
+     out_rom[0] = 0;
+     cyc_diagnostics_note("entering launcher");
+     int act = recomp_launcher_run_window(title, &io, &gi, base ? base : ".",
+diff --git a/runner/cyc/cyc_ui_menu.c b/runner/cyc/cyc_ui_menu.c
+index b08c01c..45d4fac 100644
+--- a/runner/cyc/cyc_ui_menu.c
++++ b/runner/cyc/cyc_ui_menu.c
+@@ -64,10 +64,11 @@ static const char *const s_hd_resolution_choices[] = {
+ static void add(const char *key, const char *section, const char *label, const char *desc,
+                 RecompRuntimeUiItemType type, int min, int max, int step, const char *const *choices,
+                 size_t choice_count, const int *values);
+-#define MAX_MOD_ROWS 48
++#define MAX_MOD_ROWS 80
+ #define MAX_MOD_CHOICES 16
+ typedef struct {
+     char key[24], label[160], desc[512];
++    char section[96];                  /* a title's own group gets its own section */
+     char package[RECOMP_LAUNCHER_MOD_ID_MAX], feature[RECOMP_LAUNCHER_MOD_ID_MAX], option[RECOMP_LAUNCHER_MOD_ID_MAX];
+     int  type;                         /* -1: the feature's on/off; RECOMP_MOD_OPTION_* */
+     char value[MAX_MOD_CHOICES][RECOMP_LAUNCHER_MOD_VALUE_MAX];
+@@ -124,8 +125,11 @@ static void add_mod_rows(void)
+         if (nes_mod_feature_requires_restart(feat.package_id, feat.id))
+             snprintf(m->desc, sizeof(m->desc), "Change this mod in the launcher, then restart the game.");
+ #endif
++        const bool own = feat.group[0] && strcmp(feat.group, "Display") && strcmp(feat.group, "Gameplay");
++        snprintf(m->section, sizeof(m->section), "%s", own ? feat.group : "Mods");
++        const char *section = m->section;
+         m->type = -1;
+-        add(m->key, "Mods", m->label, m->desc, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL);
++        add(m->key, section, m->label, m->desc, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL);
+         s_mod_count++;
+         RecompLauncherCModOption o;
+         for (int i = 0; s_mod_count < MAX_MOD_ROWS && p->feature_option_get(p->ctx, feat.package_id, feat.id, i, &o); ++i) {
+@@ -151,12 +155,12 @@ static void add_mod_rows(void)
+                     m->count++;
+                 }
+                 if (!m->count) continue;
+-                add(m->key, "Mods", m->label, m->desc, RECOMP_RUNTIME_UI_CHOICE, 0, m->count - 1, 1, m->names,
++                add(m->key, section, m->label, m->desc, RECOMP_RUNTIME_UI_CHOICE, 0, m->count - 1, 1, m->names,
+                     (size_t)m->count, NULL);
+             } else if (o.type == RECOMP_MOD_OPTION_BOOLEAN) {
+-                add(m->key, "Mods", m->label, m->desc, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL);
++                add(m->key, section, m->label, m->desc, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, NULL, 0, NULL);
+             } else if (o.type == RECOMP_MOD_OPTION_INTEGER) {
+-                add(m->key, "Mods", m->label, m->desc, RECOMP_RUNTIME_UI_INT, (int)o.min_value, (int)o.max_value,
++                add(m->key, section, m->label, m->desc, RECOMP_RUNTIME_UI_INT, (int)o.min_value, (int)o.max_value,
+                     o.step > 0 ? (int)o.step : 1, NULL, 0, NULL);
+             } else {
+                 continue;                  /* text options stay on the launcher's Mods screen */
+diff --git a/runner/cyc/hw_apu.c b/runner/cyc/hw_apu.c
+index 6797037..1ab1426 100644
+--- a/runner/cyc/hw_apu.c
++++ b/runner/cyc/hw_apu.c
+@@ -921,6 +921,31 @@ static void clock_length_counters(void)
+     }
+ }
+ 
++/* Added blank lines (hw_extra_timing) pause the APU, but a program may still
++ * read its controllers there. The ports' shift registers are not sound: keep
++ * them clocked, or a strobe written during those lines never loads the buttons
++ * and the program reads every button as held. */
++void apu_ports_clock_paused(unsigned cycles)
++{
++    if (!(apu.strobe | apu.shift_delay[0] | apu.shift_delay[1])) {
++        apu.strobed = 0;
++        return;
++    }
++    APU_SYNC();
++    for (unsigned i = 0; i < cycles && i < 4; i++) {
++        for (int port = 0; port < 2; port++) {
++            if (apu.strobe) apu.shift_delay[port] = 0;
++            else if (apu.shift_delay[port] && --apu.shift_delay[port] == 0)
++                apu.shift[port] = (uint8_t)(apu.shift[port] << 1 | 1);
++        }
++        if (apu.strobe) {
++            apu.strobed = 1;
++            apu.shift[0] = apu.buttons[0];
++            apu.shift[1] = apu.buttons[1];
++        } else apu.strobed = 0;
++    }
++}
++
+ static uint64_t hr_apu_calls, hr_apu_iv_cycles, hr_audio_cycles;
+ static void apu_cycle_run(void)
+ {
+diff --git a/runner/cyc/hw_internal.h b/runner/cyc/hw_internal.h
+index 53db36b..aa1b6fd 100644
+--- a/runner/cyc/hw_internal.h
++++ b/runner/cyc/hw_internal.h
+@@ -576,6 +576,7 @@ void    apu_write(uint16_t addr, uint8_t value);
+  * (D0) and clocks the shift register. */
+ uint8_t apu_read_status(void);
+ uint8_t apu_read_controller(int port);
++void    apu_ports_clock_paused(unsigned cycles);
+ bool    hw_oam_dma_active(void);
+ /* Sprite DMA phase for the native transfer: none, start/alignment (halt
+  * cycles before the first get), a sample DMA pending or realigning after one,
+diff --git a/runner/cyc/hw_machine.c b/runner/cyc/hw_machine.c
+index edc7b81..f423b2f 100644
+--- a/runner/cyc/hw_machine.c
++++ b/runner/cyc/hw_machine.c
+@@ -62,6 +62,7 @@ static uint32_t frame_argb[256 * 240];
+ static void clock_cpu_devices(void)
+ {
+     if (!hw_extra_timing.active) apu_clock();
++    else apu_ports_clock_paused(1);
+ }
+ 
+ /* ------------------------------------------------------------------------- */
+@@ -538,6 +539,7 @@ void hw_native_interval_run(unsigned cycles)
+             ++hw.cycles;
+             hw_cart_cpu_clock();
+             if (!hw_extra_timing.active) apu_clock();
++            else apu_ports_clock_paused(1);
+         }
+         hw.cycles = start;
+     } else if (hw_cart.clock_late) {
+@@ -546,6 +548,7 @@ void hw_native_interval_run(unsigned cycles)
+          * APU cycle by cycle in their order; its deadline proved no /IRQ. */
+         fds_native_run(cycles, hw_extra_timing.active ? NULL : native_apu_cycle);
+     } else if (!hw_extra_timing.active) apu_native_interval_run(cycles);   /* added lines freeze it */
++    else apu_ports_clock_paused(cycles);
+     /* Both sampled inputs are proven constant throughout this interval. */
+     cpu_nmi_input(ppu_nmi_output());
+     apu_sample_irq();
+diff --git a/runner/src/netplay/nes_host_lobby.c b/runner/src/netplay/nes_host_lobby.c
+index efd2993..620db16 100644
+--- a/runner/src/netplay/nes_host_lobby.c
++++ b/runner/src/netplay/nes_host_lobby.c
+@@ -175,6 +175,7 @@ static int mods_missing_files(void *ctx, const char *id, char *out, uint32_t cap
+     (void)ctx;
+     return nes_mod_runtime_missing_files_c(id, out, cap);
+ }
++#ifndef NESRECOMP_NO_MOD_TRANSFER /* never take files from, or send files to, another player */
+ static int mods_export(const char *id, const char *version, uint8_t **out, uint32_t *out_len,
+                        char *sha, uint32_t sha_cap, char *err, uint32_t err_cap, void *ctx)
+ {
+@@ -187,10 +188,15 @@ static int mods_install(const uint8_t *data, uint32_t len, const char *sha, char
+     (void)ctx;
+     return nes_mod_runtime_install_blob_c(data, len, sha, id, id_cap, version, ver_cap, err, err_cap);
+ }
++#endif
+ static RecompNetplayModHooks s_mods = {
+     mods_plan_rows, mods_installed_rows, mods_effective_set, NULL,
+     mods_check_set, mods_adopt_set, mods_have_package, NULL, NULL,
++#ifndef NESRECOMP_NO_MOD_TRANSFER
+     mods_export, nes_mod_runtime_free_blob_c, mods_install, NULL, mods_missing_files,
++#else
++    NULL, NULL, NULL, NULL, mods_missing_files,
++#endif
+ };
+ #endif
+ 
+diff --git a/runner/src/netplay/nes_netplay_identity.c b/runner/src/netplay/nes_netplay_identity.c
+index ee6b819..4e57f20 100644
+--- a/runner/src/netplay/nes_netplay_identity.c
++++ b/runner/src/netplay/nes_netplay_identity.c
+@@ -80,6 +80,19 @@ static char     s_rom_hex[65];
+ static uint32_t s_build_fp, s_content_fp;
+ static uint8_t s_build_sha256[32];
+ 
++/* NESRECOMP_NET_BUILD_ID: every player builds the program himself, so no two
++ * executables are alike; text that names the sources says whether they match. */
++#ifdef NESRECOMP_NET_BUILD_ID
++static int exe_bytes(uint8_t **out, size_t *len)
++{
++    static const char id[] = NESRECOMP_NET_BUILD_ID;
++    *out = (uint8_t *)malloc(sizeof id);
++    if (!*out) return 0;
++    memcpy(*out, id, sizeof id);
++    *len = sizeof id;
++    return 1;
++}
++#else
+ static int exe_bytes(uint8_t **out, size_t *len)
+ {
+     char path[4096];
+@@ -106,6 +119,7 @@ static int exe_bytes(uint8_t **out, size_t *len)
+     *len = (size_t)n;
+     return 1;
+ }
++#endif
+ 
+ static uint32_t fold(const uint8_t d[32])
+ {
+@@ -150,6 +164,10 @@ void nes_netplay_identity_set_rom(const uint8_t *rom, size_t len)
+     uint8_t d[32];
+     int i;
+     if (!rom || !len) return;
++#ifdef NESRECOMP_NET_BUILD_ID
++    /* Good copies of a cartridge differ in the file header. */
++    if (len > 16 && !memcmp(rom, "NES\x1a", 4)) { rom += 16; len -= 16; }
++#endif
+     nes_sha256(rom, len, d);
+     for (i = 0; i < 32; ++i) snprintf(s_rom_hex + 2 * i, 3, "%02x", d[i]);
+     s_content_fp = fold(d);

@@ -1,0 +1,40 @@
+format_version = 1
+id = "rcr.achievements"
+version = "1.0.0"
+name = "Achievements"
+author = "River City Ransom recompilation"
+description = "The 48 achievements of the RetroAchievements set, kept on this computer. Nothing is sent anywhere."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "achievements"
+name = "Offline achievements"
+description = "48 achievements with badges and pop-ups. The list is in the in-game menu under Achievements."
+group = "Achievements"
+default_enabled = true
+
+[[plugin]]
+feature = "achievements"
+id = "rcr.achievements"
+
+[[option]]
+feature = "achievements"
+id = "sound"
+label = "Sound"
+type = "boolean"
+default = true
+description = "A short jingle with every pop-up."
+
+[[option]]
+feature = "achievements"
+id = "with-cheats"
+label = "Count while cheats are on"
+type = "boolean"
+default = false
+description = "Off: nothing can be earned while any cheat is on."

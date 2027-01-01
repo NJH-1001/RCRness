@@ -1,0 +1,123 @@
+[game]
+name = "River City Ransom"
+output_prefix = "river-city-ransom"
+cycle_accurate = true
+
+# Places in the game where this project's code looks on or steps in.
+# actor, actors-done: src/rcr_scene.c. hurt, landed, arrived, down, learned, password:
+# src/rcr_track.c. The rest: src/rcr_rules.c.
+
+[[mod_function_hook]]
+id = "rcr.actor"
+addr = 0xED0E
+bytes = "AE 47 00 BD D3 00"
+
+[[mod_function_hook]]
+id = "rcr.actors-done"
+addr = 0xDFE2
+bytes = "AE 2D 05 F0 10"
+
+[[mod_function_hook]]
+id = "rcr.reach"
+addr = 0x82E1
+bytes = "99 0B 00 90 EA D0 E8"
+
+[[mod_function_hook]]
+id = "rcr.boss-seen"
+addr = 0xB4B7
+bytes = "D0 EB A5 1A C9 10 90 E5"
+
+[[mod_function_hook]]
+id = "rcr.spawn-seen"
+addr = 0xBC21
+bytes = "10 10 C9 FE 90 BA A5 1C"
+
+[[mod_function_hook]]
+id = "rcr.fled"
+addr = 0x9688
+bytes = "F0 F4 A9 00 9D F1 04 60"
+
+[[mod_function_hook]]
+id = "rcr.traffic"
+addr = 0x93A5
+bytes = "F0 3B 10 09 A5 1A 49 FF"
+
+[[mod_function_hook]]
+id = "rcr.speech"
+addr = 0xB533
+bytes = "D0 21 A5 47 29 01 A8 B9"
+
+[[mod_function_hook]]
+id = "rcr.boss-acts"
+addr = 0x9BFB
+bytes = "D0 0A A5 1A C9 10 90 04"
+
+[[mod_function_hook]]
+id = "rcr.blow"
+addr = 0x8CEF
+bytes = "A6 04 BD BF 04 38 E5 07"
+
+[[mod_function_hook]]
+id = "rcr.friends"
+addr = 0x805D
+bytes = "29 02 D0 2D 20 59"
+
+[[mod_function_hook]]
+id = "rcr.speed"
+addr = 0xA31B
+bytes = "4A 4A C0 01 F0 01 4A 7D"
+
+[[mod_function_hook]]
+id = "rcr.purse"
+addr = 0xEC58
+bytes = "5E C9 04 7E C8 04 7E C7"
+
+[[mod_function_hook]]
+id = "rcr.coin"
+addr = 0xAFA7
+bytes = "F6 68 B5 68 C9 07 90 09"
+
+[[mod_function_hook]]
+id = "rcr.arrival"
+addr = 0xB47A
+bytes = "A9 90 9D F1 04 A9 00 9D"
+
+[[mod_function_hook]]
+id = "rcr.captain-down"
+addr = 0xA4E9
+bytes = "95 5D E0 02 B0 0B 20 18"
+
+[[mod_function_hook]]
+id = "rcr.hurt"
+addr = 0x8CFE
+bytes = "A6 04 BD 56 00 29 80 D0"
+
+[[mod_function_hook]]
+id = "rcr.arrived"
+addr = 0xB497
+bytes = "95 4F A9 80 9D 04 03 20"
+
+[[mod_function_hook]]
+id = "rcr.down"
+addr = 0xA4EB
+bytes = "E0 02 B0 0B 20 18 A1 B5"
+
+[[mod_function_hook]]
+id = "rcr.learned"
+addr = 0xBF64
+bytes = "99 DF 04 60 01 02"
+
+[[mod_function_hook]]
+id = "rcr.password"
+addr = 0xB02F
+bytes = "9D DF 04 8A 0A 6D"
+
+[[mod_function_hook]]
+id = "rcr.landed"
+addr = 0xA8D0
+bytes = "9D BF 04 BC 00 03 B9 AF"
+
+[[mod_function_hook]]
+id = "rcr.won"
+addr = 0x9DBB
+bytes = "8D 38 00 60 48 BD F5 04"

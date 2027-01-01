@@ -1,0 +1,156 @@
+format_version = 1
+id = "rcr.cheats"
+version = "1.0.0"
+name = "Cheats"
+author = "River City Ransom recompilation"
+description = "All off at first. In a match both players get the host's choice."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "cheat-health"
+name = "Unlimited health"
+description = "Stamina is always full."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-health"
+id = "rcr.cheat-health"
+
+[[feature]]
+id = "cheat-will"
+name = "Unlimited will power"
+description = "Will power is always full, so you get up again."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-will"
+id = "rcr.cheat-will"
+
+[[feature]]
+id = "cheat-one-hit"
+name = "One-hit knockouts"
+description = "Any blow you land finishes an enemy, bosses too."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-one-hit"
+id = "rcr.cheat-one-hit"
+
+[[feature]]
+id = "cheat-money"
+name = "Unlimited money"
+description = "Always $999.99."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-money"
+id = "rcr.cheat-money"
+
+[[feature]]
+id = "cheat-stats"
+name = "Maximum abilities"
+description = "Every ability at its maximum. They stay when you turn this off."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-stats"
+id = "rcr.cheat-stats"
+
+[[feature]]
+id = "cheat-techniques"
+name = "All techniques"
+description = "Knows all six books. They stay when you turn this off."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-techniques"
+id = "rcr.cheat-techniques"
+
+[[feature]]
+id = "cheat-moon"
+name = "Moon jump"
+description = "Jump about twice as high. Enemies too."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-moon"
+id = "rcr.cheat-moon"
+
+[[feature]]
+id = "cheat-speed"
+name = "Faster feet"
+description = "Walk and run faster than the best agility allows."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-speed"
+id = "rcr.cheat-speed"
+
+[[feature]]
+id = "cheat-friends"
+name = "No friendly fire"
+description = "Two players cannot hurt each other."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-friends"
+id = "rcr.cheat-friends"
+
+[[feature]]
+id = "cheat-purse"
+name = "Keep your money"
+description = "Being knocked out costs nothing."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-purse"
+id = "rcr.cheat-purse"
+
+[[feature]]
+id = "cheat-coins"
+name = "Coins never vanish"
+description = "Dropped coins wait for you."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-coins"
+id = "rcr.cheat-coins"
+
+[[feature]]
+id = "cheat-grip"
+name = "Never drop a weapon"
+description = "A blow does not knock it out of your hand. Enemies hold on as well."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-grip"
+id = "rcr.cheat-grip"
+
+[[feature]]
+id = "cheat-pickup"
+name = "Easy pick-up"
+description = "Pick up weapons and coins from farther away."
+group = "Cheats"
+default_enabled = false
+
+[[plugin]]
+feature = "cheat-pickup"
+id = "rcr.cheat-pickup"

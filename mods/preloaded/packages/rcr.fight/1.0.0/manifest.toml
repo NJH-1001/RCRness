@@ -1,0 +1,54 @@
+format_version = 1
+id = "rcr.fight"
+version = "1.0.0"
+name = "Fight display"
+author = "River City Ransom recompilation"
+description = "Shows how the fight is going. Only the picture changes."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "hp-bars"
+name = "Enemy HP bars"
+description = "A stamina bar over every enemy. White shows what the last blows took."
+group = "Fight"
+default_enabled = true
+
+[[plugin]]
+feature = "hp-bars"
+id = "rcr.hp-bars"
+
+[[option]]
+feature = "hp-bars"
+id = "names"
+label = "Names and gangs"
+type = "boolean"
+default = true
+description = "The name the game gives him, and his gang, above the bar."
+
+[[feature]]
+id = "damage-numbers"
+name = "Damage numbers"
+description = "Every blow shows what it took: yellow and orange from you, red from them."
+group = "Fight"
+default_enabled = true
+
+[[plugin]]
+feature = "damage-numbers"
+id = "rcr.damage-numbers"
+
+[[feature]]
+id = "combo"
+name = "Combo counter"
+description = "Counts your hits while you keep landing them, and the damage they add up to."
+group = "Fight"
+default_enabled = true
+
+[[plugin]]
+feature = "combo"
+id = "rcr.combo"

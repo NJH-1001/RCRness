@@ -1,0 +1,41 @@
+format_version = 1
+id = "rcr.captains"
+version = "1.0.0"
+name = "Street captains"
+author = "River City Ransom recompilation"
+description = "Mini bosses in the ordinary streets."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "captains"
+name = "Mini boss encounters"
+description = "Now and then a gang sends its captain: tougher, with a face of his own, and carrying a prize. He never counts as one of the story bosses."
+group = "Fight"
+default_enabled = false
+
+[[plugin]]
+feature = "captains"
+id = "rcr.captains"
+
+[[option]]
+feature = "captains"
+id = "often"
+label = "How often"
+type = "choice"
+default = "sometimes"
+description = "How many gang members come for each captain."
+[[option.choice]]
+value = "rarely"
+label = "Rarely (1 in 20)"
+[[option.choice]]
+value = "sometimes"
+label = "Sometimes (1 in 10)"
+[[option.choice]]
+value = "often"
+label = "Often (1 in 4)"

@@ -1,0 +1,47 @@
+format_version = 1
+id = "rcr.picture"
+version = "1.0.0"
+name = "Clean picture"
+author = "River City Ransom recompilation"
+description = "Repairs what the console could not draw. Only the picture changes: the game plays exactly the same."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "river-city-ransom"
+rom_crc32 = "e9c387ec"
+
+[[feature]]
+id = "clean-sprites"
+name = "No flicker, no broken tiles"
+description = "Draw every character whole, however many stand side by side, always with the right tiles. Off is the original flicker."
+group = "Display"
+default_enabled = true
+
+[[plugin]]
+feature = "clean-sprites"
+id = "rcr.clean-sprites"
+
+[[feature]]
+id = "motion60"
+name = "60 FPS motion"
+description = "The game moves 30 times a second. This draws the step in between, so people and streets glide at 60. Adds no delay."
+group = "Display"
+default_enabled = true
+requires = ["rcr.picture/clean-sprites"]
+
+[[plugin]]
+feature = "motion60"
+id = "rcr.motion60"
+
+[[feature]]
+id = "display-lock"
+name = "Lock to display"
+description = "On a 60, 120, 180 or 240 Hz display with VSync, show each frame for exactly the same time. The game runs 0.16 percent slower than a console. Off keeps the console's 60.1 Hz."
+group = "Display"
+default_enabled = true
+
+[[plugin]]
+feature = "display-lock"
+id = "rcr.display-lock"
