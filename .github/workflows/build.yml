@@ -118,3 +118,29 @@ jobs:
           start=()
           if [[ "$RUNNER_OS" == Linux ]]; then start=(xvfb-run -a -s '-screen 0 1600x1000x24'); fi
           "${start[@]}" python tools/ci_play.py build-public "$GITHUB_WORKSPACE/kit/test.nes" build-work
+
+  # Once everything above has passed: check the files and put them into a draft release, which
+  # only the repository's owners see. Publishing it is a person's decision.
+  draft:
+    needs: [windows, unix]
+    if: startsWith(github.ref, 'refs/heads/release/v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - run: |
+          mkdir release
+          cp artifacts/kit/RCRness-source.zip artifacts/Windows-x86_64/* artifacts/Linux-x86_64/* artifacts/macOS-*/* release/
+          python3 tools/audit_release.py release
+          cat release/SHA256SUMS.txt
+          tag="${GITHUB_REF_NAME#release/}"
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then
+            echo "$tag is already published" >&2; exit 1
+          fi
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" --notes "Draft"
+          gh release upload "$tag" release/* --clobber
