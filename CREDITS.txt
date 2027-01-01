@@ -1,0 +1,68 @@
+RCRness - credits
+=================
+
+CONTRIBUTIONS AND FEEDBACK
+  Gamemaster, MrHaSaN, EliParker, Saftle
+
+CODE CONTRIBUTIONS
+  Matthew Stanley (mstan)     Widescreen renderer of version 0.1
+                              https://github.com/mstan
+                              https://github.com/NJH-1001/RCRness/pull/1
+
+THE GAME
+  Technos Japan               River City Ransom / Downtown Nekketsu Monogatari
+  RCRness is not affiliated with or endorsed by its owners.
+
+THE ENGINE
+  Matthew Stanley             NESRecomp, recomp-ui and the shared runtime parts
+                              https://github.com/RetroPortingToolKit/nesrecomp
+  Alex Vanderveen /           Shared runtime parts in NESRecomp
+    TechnicallyComputers
+  recomp-net contributors     Netplay
+  retcomm-rbengine            Rollback
+    contributors
+  Chris Siebert               TriCNES, the picture and sound model behind
+                              NESRecomp's cycle-accurate mode
+                              https://github.com/100thCoin/TriCNES
+  Nat Budin                   macOS and POSIX support in NESRecomp
+                              https://github.com/nbudin
+
+ACHIEVEMENTS
+  Rimitto, tele               Authors of the RetroAchievements set whose names,
+                              tasks and points are used here
+  QuinnWasTaken, cdpowe       Contributors to that set
+                              https://retroachievements.org/game/1452
+  The badges in RCRness are new drawings. RCRness is not part of
+  RetroAchievements.
+
+CRT FILTER
+  TrashUncle                  Sony Trinitron and JVC presets and shadow masks
+  Tonurics                    Adaptive scanline filters, shadow mask tools
+  Soltan_G42                  The scanline filters those are based on
+  MiSTer FPGA community       The collections they come from
+                              https://github.com/MiSTer-devel
+
+LIBRARIES
+  Sam Lantinga and the        SDL3 and sdl2-compat
+    SDL contributors          https://libsdl.org
+  Omar Cornut and             Dear ImGui
+    contributors              https://github.com/ocornut/imgui
+  Paul-Louis Ageneau          libjuice
+                              https://github.com/paullouisageneau/libjuice
+  Sean Barrett                stb
+                              https://github.com/nothings/stb
+  Jean-loup Gailly,           zlib
+    Mark Adler                https://zlib.net
+
+FONTS AND SYMBOLS
+  Lukasz Dziedzic             Lato
+  The Noto Project Authors    Noto Sans Symbols 2
+  HfG Schwaebisch Gmuend      OpenMoji (CC BY-SA 4.0)
+
+BUILD TOOLS THE SETUP APPS FETCH OR USE
+  LLVM and LLVM-MinGW (Martin Storsjo), CMake (Kitware), Ninja,
+  python-build-standalone (Astral), PyInstaller
+
+Licences are in NOTICE.md and, for every build, in its "licenses" folder.
+Somebody missing? Please open an issue:
+https://github.com/NJH-1001/RCRness/issues

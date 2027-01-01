@@ -80,3 +80,13 @@ Two copies can play together when their sources are the same: the build hashes t
 ## What is not here
 
 No game, no code made from it, no saves and no captures, here or in a release. A finished build contains the game's code: **keep it to yourself**. See [PUBLIC_DISTRIBUTION.md](PUBLIC_DISTRIBUTION.md) and [NOTICE.md](NOTICE.md).
+
+## Credits
+
+For contributions to the project and feedback. I appreciate all you do in making RCRness happen and making it better:
+
+**Gamemaster, MrHaSaN, EliParker, Saftle**
+
+**[Matthew Stanley (mstan)](https://github.com/mstan)** contributed the [widescreen renderer](https://github.com/NJH-1001/RCRness/pull/1) of version 0.1 and makes [NESRecomp](https://github.com/RetroPortingToolKit/nesrecomp), the engine everything here runs on.
+
+Everyone else whose work is in RCRness is in [CREDITS.txt](CREDITS.txt).

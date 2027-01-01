@@ -13,6 +13,8 @@ Used by the build, each under its own terms; the texts are put into the `license
 
 The CRT filter data in `mods/preloaded/packages/rcr.crt` comes from the [MiSTer](https://github.com/MiSTer-devel) community: presets by TrashUncle, filters and masks by TrashUncle, Tonurics, Soltan_G42 and others.
 
-Achievement names and tasks follow the RetroAchievements community's set. The badges are new drawings.
+Achievement names and tasks follow the [RetroAchievements set](https://retroachievements.org/game/1452) by Rimitto and tele. The badges are new drawings.
 
 Matthew Stanley contributed the widescreen renderer of version 0.1, in `archive/`.
+
+The full list of people is in [CREDITS.txt](CREDITS.txt).
