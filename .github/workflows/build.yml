@@ -53,6 +53,7 @@ jobs:
           for folder in build-public build-work/game; do cp "$GITHUB_WORKSPACE"/mesa/x64/{opengl32,libgallium_wgl}.dll $folder/; done
       - name: Start it
         shell: bash
+        env: { GALLIUM_DRIVER: llvmpipe }
         run: |
           cd "$(cygpath "$LOCALAPPDATA")/RCRness/RCRness-source"
           ls -la build-public
