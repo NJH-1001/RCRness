@@ -181,7 +181,7 @@ def main():
     window.title('RCRness Setup ' + VERSION)
     window.geometry('740x470')
     tk.Label(window, text='Choose your own River City Ransom (USA) cartridge image (.nes).\n'
-             'Setup builds the game on this computer and starts it. The first time takes 10 to 30 minutes.').pack(pady=12)
+             'Setup builds the game on this computer and starts it. That takes about 10 minutes on a recent one.').pack(pady=12)
     buttons = tk.Frame(window)
     buttons.pack()
     events = queue.Queue()

@@ -16,7 +16,7 @@ Download the setup app for your system from the [latest release](https://github.
 | Linux, x86-64 (glibc 2.35 or newer) | `RCRness-Setup-Linux-x86_64.tar.gz` |
 
 1. Run it and choose your `River City Ransom (USA)` `.nes` file.
-2. Setup checks the file, fetches the open-source build tools and builds the game. This needs an internet connection and takes a while the first time.
+2. Setup checks the file, fetches the open-source build tools and builds the game. This needs an internet connection, about 2 GB of disk space and about 10 minutes on a recent computer.
 3. The game starts. Next time, **Play Previous Build** starts it at once.
 
 No game is included, and your file is never uploaded. Any good copy works, whatever its file header says: the game data must have CRC32 `E9C387EC`.

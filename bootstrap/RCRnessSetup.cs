@@ -336,10 +336,10 @@ namespace RCRnessSetup
 
                 DialogResult consent = MessageBox.Show(this,
                     "The first build downloads a portable compiler, CMake, Ninja, Python and the open-source " +
-                    "engine (about 320 MB, several GB once unpacked and built). The tools stay in your local " +
+                    "engine (about 350 MB to download, about 2 GB on disk). The tools stay in your local " +
                     "RCRness folder and nothing is installed. If Git is missing, setup installs it through " +
-                    "WinGet and accepts its package agreements.\r\n\r\nIt takes roughly 10 to 30 minutes, later " +
-                    "ones less. Start now?",
+                    "WinGet and accepts its package agreements.\r\n\r\nIt takes about 10 minutes on a recent " +
+                    "computer, longer on an older one. Start now?",
                     "Build RCRness", MessageBoxButtons.YesNo,
                     MessageBoxIcon.Information);
                 if (consent != DialogResult.Yes)
