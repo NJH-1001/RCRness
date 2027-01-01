@@ -204,7 +204,7 @@ Settled: first place 00. The user has an RTX 5070; mode B must also be playable 
   - *Original mode unaffected:* 40 pictures each in widescreen and 4:3, identical to 0.2.2.
   - *Every entrance:* all 73 toured with HD-2D on; no crash, every place drawn.
   - *Windows program under Wine:* draws the same scene; machine state identical with HD-2D on and off (300 frames).
-  - *Shaders and OpenGL:* `tools/hd_test.c` draws a made-up street at every quality and light and checks for errors; GitHub runs it on Windows, macOS and Linux for every push to this branch.
+  - *Shaders and OpenGL:* `tools/hd_test.c` draws a made-up street at every quality and light and checks for errors; GitHub runs it on Windows, macOS and Linux for every push to this branch. Passed on Windows and Linux (Mesa) and on an Intel Mac (Apple's OpenGL 4.1), all software drawing; the Apple Silicon job got no machine, so that system is unchecked.
   - *Window:* resizing wider and taller, 4:3, 16:9, 21:9, 1080p and 4K, F9, F10, pause menu, password screen (falls back to the normal picture).
   - *No pinholes* between surfaces at Low and High in place 00.
   - Not checked: full screen (the test machine has no window manager), any real graphics card, a long session.
