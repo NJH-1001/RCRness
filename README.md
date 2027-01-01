@@ -23,6 +23,8 @@ No game is included, and your file is never uploaded. Any good copy works, whate
 
 **Coming from 0.1:** run the new setup and choose **Rebuild** once. Save states from 0.1 do not carry over; the game's own passwords do.
 
+**Updating from 0.2.0 or later:** run the new setup and choose **Rebuild** once. Your achievements, save states and settings come along.
+
 ### Good to know
 
 - **Windows:** nothing is signed, so SmartScreen may ask. Microsoft Defender has also flagged locally built copies as soon as Netplay opened a network port. Check the download against `SHA256SUMS.txt`, and [report a false alarm](https://www.microsoft.com/en-us/wdsi/filesubmission) rather than turning Defender off.

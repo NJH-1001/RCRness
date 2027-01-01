@@ -540,6 +540,8 @@ static void overlay(uint32_t *out, int width, int x0, bool street, int camera, c
         for (int a = 0; a < ACTORS; ++a) {
             const Actor *q = &s_now.actor[a];
             v.actor[a].drawn = q->drawn;
+            v.actor[a].type = q->type;
+            v.actor[a].world = q->x;
             v.actor[a].x = q->x - s_now.camera + dx[a] + x0;
             v.actor[a].y = 237 - q->y + dy[a];
         }

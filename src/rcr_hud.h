@@ -8,7 +8,7 @@ typedef struct {
     int  width, x0;                /* x0: column of the old picture's left edge */
     bool street, paused;
     int  left;                     /* world x of column 0 */
-    struct { bool drawn; int x, y; } actor[9];   /* feet, in the picture */
+    struct { bool drawn; uint8_t type; int x, y, world; } actor[9];   /* what stands there in this picture; its feet; world x */
 } RcrView;
 void rcr_hud_set(bool bars, bool names, bool numbers, bool combo);
 void rcr_hud_draw(const RcrView *v);

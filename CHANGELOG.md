@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.1
+
+- No health bar on a coin or a passer-by any more. One could flash up for a moment when the next enemy arrived just as a coin was picked up.
+- Updating keeps your achievements, save states and settings: setup brings them along from the version before.
+- Both players of an online match need the same version: 0.2.1 does not connect to 0.2.0.
+
 ## 0.2.0
 
 A complete rewrite. Everything from 0.1 is in `archive/`.

@@ -10,6 +10,7 @@
 #include "rcr_track.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static bool s_bars, s_names, s_numbers, s_combo;
@@ -85,6 +86,11 @@ static void nameplates(const RcrView *v, const uint8_t *m)
     int before_x = -1000, before_y = 0, before_w = 0;
     for (int a = 2; a < 4; ++a) {
         if (!rcr_enemy_present(m, a) || !v->actor[a].drawn || m[0xCB + a] >= 8) continue;
+        /* The picture is a step behind the game. A coin just picked up, or
+         * somebody who left, can still be in it when his place already belongs
+         * to the next enemy: his bar waits until he is there himself. */
+        if (v->actor[a].type >= 8 || abs(v->actor[a].world - rcr_world_x(m, a)) > 24) continue;
+        if ((m[0x4F + a] & 0x7F) == 0x19) continue;        /* turning into his coin */
         const int full = t->hp_full[a], hp = m[AT_STAMINA + a];
         if (!full) continue;
         if (!hp && t->down_at[a] && t->clock - t->down_at[a] > 40) continue;

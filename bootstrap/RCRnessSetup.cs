@@ -13,8 +13,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Builds RCRness from your own cartridge image")]
 [assembly: AssemblyCompany("RCRness contributors")]
 [assembly: AssemblyProduct("RCRness Setup")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyFileVersion("0.2.1.0")]
 
 namespace RCRnessSetup
 {
@@ -72,7 +72,7 @@ namespace RCRnessSetup
                 try
                 {
                     string older = Path.Combine(testRoot, "source-v0.1.7", "build-public");
-                    string newer = Path.Combine(testRoot, "source-v0.2.0", "build-public");
+                    string newer = Path.Combine(testRoot, "source-v0.2.1", "build-public");
                     Directory.CreateDirectory(older);
                     Directory.CreateDirectory(newer);
                     string olderExe = Path.Combine(older, "RCRness.exe");
@@ -82,7 +82,7 @@ namespace RCRnessSetup
                     File.SetLastWriteTimeUtc(olderExe, DateTime.UtcNow.AddMinutes(-1));
                     File.SetLastWriteTimeUtc(newerExe, DateTime.UtcNow);
                     string expectedRom = Path.Combine(testRoot, "owned-input.nes");
-                    File.WriteAllText(Path.Combine(testRoot, "source-v0.2.0", "last-rom.txt"),
+                    File.WriteAllText(Path.Combine(testRoot, "source-v0.2.1", "last-rom.txt"),
                         expectedRom, Encoding.UTF8);
                     if (!String.Equals(SetupForm.FindPreviousGameExe(testRoot), newerExe,
                         StringComparison.OrdinalIgnoreCase)) { return 14; }
@@ -107,7 +107,7 @@ namespace RCRnessSetup
 
     internal sealed class SetupForm : Form
     {
-        private const string SetupVersion = "0.2.0";
+        private const string SetupVersion = "0.2.1";
         private const string SourceResource = "RCRness.SourceKit.zip";
         // Of the game data alone: the 16 bytes in front of it differ between good copies.
         private const string ExpectedGameSha256 =

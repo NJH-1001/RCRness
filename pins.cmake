@@ -1,5 +1,5 @@
 # Everything the build fetches, each fixed to one exact version.
-set(RCR_VERSION 0.2.0)
+set(RCR_VERSION 0.2.1)
 # The game data of River City Ransom (USA) without the 16-byte file header, as
 # lower-case hexadecimal text (CMake cannot hash part of a file). Headers differ
 # between good copies, so they do not count. CRC32 of the same data: E9C387EC.
