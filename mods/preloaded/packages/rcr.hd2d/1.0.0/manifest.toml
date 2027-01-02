@@ -84,7 +84,7 @@ default = true
 [[option]]
 feature = "hd2d"
 id = "blur"
-label = "Miniature blur at the edges"
+label = "Soft focus in the distance"
 type = "boolean"
 default = true
 
