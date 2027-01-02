@@ -185,7 +185,7 @@ static void describe(HdPlace *p, const char *package, int room_width)
     snprintf(path, sizeof path, "places/%02X.txt", p->area);
     char *text = hd_read_text(package, path);
     p->described = text != NULL;
-    p->lamps = 0; p->road = 0;
+    p->lamps = 0; p->road = 0; p->skies = 0;
     p->light[0] = 0;
     memset(s_thick, 4, sizeof s_thick);
     char names[256][16] = { { 0 } };
@@ -277,6 +277,13 @@ static void describe(HdPlace *p, const char *package, int room_width)
                 if (d.kind) { const uint8_t keep = t->material; *t = d; if (!painted) t->material = keep; } else if (painted) t->material = d.material;
                 if (lifted) t->lift = (int8_t)(lift[k] + (rough ? (int)(scatter((unsigned)c, (unsigned)l) % (unsigned)(rough + 1)) : 0));
             }
+    }
+    for (int l = HD_ROOM_TOP; l < HD_ROOM_TOP + HD_SKY; ++l) {             /* the sky as the game paints it: one colour a line */
+        int count[16] = { 0 }, best = -1;
+        for (int c = HD_MARGIN; c < HD_MARGIN + room_width; ++c)
+            if (s_dot[l][c].kind == SKY) { const int k = p->canvas[l][c][0] & 15; if (++count[k] > (best < 0 ? 0 : count[best])) best = k; }
+        if (best < 0) break;
+        p->sky[p->skies++] = (uint8_t)best;
     }
     free(text);
 }

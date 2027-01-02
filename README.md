@@ -43,7 +43,7 @@ No game is included, and your file is never uploaded. Any good copy works, whate
 - **Cheats** (off by default): 13 of them, from unlimited health to moon jump.
 - **Netplay with rollback** for two players, on a local network, by address or through the NESRecomp project's public lobby. Windows, macOS and Linux can play each other.
 - **CRT filter** (off by default): Sony Trinitron and JVC, from MiSTer's presets.
-- **HD-2D** (off by default, work in progress): the same game with real depth, sunlight, shadows and weather. F9 switches back and forth.
+- **HD-2D** (off by default, work in progress): the same game with real depth, sunlight and shadows. Time of day and weather can be added with a switch of their own. F9 switches back and forth.
 - **Controllers** through SDL3, plugged in at any time. Jump and run can each have a button of their own.
 
 `Esc` opens the menu in the game. Everything else is in [`play/README.txt`](play/README.txt), which is also in the folder of your build.

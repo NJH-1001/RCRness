@@ -2,6 +2,22 @@
 # Colours are linear light (1 1 1 leaves the console's colours alone). Angles in degrees:
 # sun = direction (0 behind the viewer, -90 from the left, 180 behind the houses) and height.
 
+# Used unless "Time of day and weather" is switched on: plain daylight, the game's own colours
+# and sky, and nothing that was not in the game.
+[plain]
+own_sky     1
+sun         -46 42
+sun_color   1.02 0.97 0.84
+sky_color   0.54 0.55 0.60
+bounce      0.40 0.38 0.36
+fog_color   0.60 0.58 0.68
+fog         0.0009 130 0.004
+air         0.04
+bloom       0.05
+contrast    0.08
+vignette    0.26
+motes       0
+
 [afternoon]
 sun         -50 48
 sun_color   0.84 0.76 0.58

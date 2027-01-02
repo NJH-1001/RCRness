@@ -4,7 +4,7 @@ This file carries the work from session to session: what was found, what was dec
 
 - **Branch:** `hd2d`. **Baseline to go back to:** tag `v0.2.2` (`31a93fe`), also the tip of `main` when this began.
 - **Status:** phase 2. HD-2D runs in all 35 places; place 00 (CrossTown High) is described by hand, the other 34 use the automatic version. **No stereo and no VR code yet** (phases 3 and 4).
-- **Checked on software graphics only** (Mesa llvmpipe), Linux and Windows under Wine. Speed and look on real graphics cards are not verified: see section 9.
+- **Tried by the user on a real card** (RTX 5070, Windows). Everything else was checked on software graphics (Mesa llvmpipe, Apple's), Linux and Windows under Wine. Older cards are not verified: see section 9.
 
 Words used for how sure something is: *measured* (read out of the running game or its ROM), *compiled*, *simulated* (ran without the real hardware), *tested on hardware*. Nothing here has been tested on a PSVR2.
 
@@ -199,6 +199,9 @@ Settled: first place 00. The user has an RTX 5070; mode B must also be playable 
 
 ## 7. Log
 
+- **Phase 2, after the user's first try** (RTX 5070, 3840 x 2160, High: **2.1 ms** a picture; full screen works; likes the look):
+  - The console's black bars are back. Filling them with made-up scenery looked wrong to the user; it stays as an option, off. Only scenery stops at the bars: somebody jumping high still shows over them, as in the original.
+  - Time of day and weather are a mod of their own (`weather`), off by default. Without it the light is `[plain]` in `lights.txt`: daylight, no clouds, leaves or weather, and the game's own sky colours line by line.
 - **Phase 2, first version:** renderer, description files, settings, author tools. What was checked:
   - *Game unaffected:* complete saved machine state (processor, memory, video, sound) compared every 30 frames over 900 frames of an automatic two-player fight: identical with HD-2D off, on (low) and on (medium, rain, strong depth).
   - *Original mode unaffected:* 40 pictures each in widescreen and 4:3, identical to 0.2.2.
@@ -239,12 +242,12 @@ Switch on **Author tools** in the HD-2D settings. Then:
 
 | Command | Meaning |
 |---|---|
-| `light NAME` | time of day from `lights.txt` |
-| `road Z` | a kerb and a road nearer than this depth |
+| `light NAME` | the place's own time of day from `lights.txt`, used when "Each place its own" is chosen |
+| `road Z` | a kerb and a road nearer than this depth (only seen with the black bars filled) |
 | `lamp X Y Z R G B REACH` (Y: height) | a light that shines at dusk, at night and in rain |
 | `front Z  X0 LINE0 X1 LINE1` | these dots stand upright at depth Z |
 | `floor Y  X0 LINE0 X1 LINE1` | these dots lie flat at height Y |
-| `sky X0 LINE0 X1 LINE1` | see-through to the painted sky |
+| `sky X0 LINE0 X1 LINE1` | see-through to the sky |
 | `paint X0 LINE0 X1 LINE1` | keeps the shape, changes the material |
 | `copy X0 LINE0 X1 LINE1 TO_X TO_LINE [ACROSS DOWN]` | fills dots the console never showed with others of the same street, repeated ACROSS and DOWN times |
 
@@ -263,15 +266,14 @@ An undescribed place uses the boxes alone, daylight, and the painted sky as a ba
 
 **Automatic** (default) starts at High and goes one step down whenever the card needs more than 11.5 ms a picture for a second and a half. It never goes up again by itself until the setting is changed or the game restarts.
 
-Target for mode B: 60 pictures a second at 1080p on a GTX 1060 or RX 580. *Estimated* from the work per dot, **not measured**. The author tools show the real figure.
+Target for mode B: 60 pictures a second at 1080p on a GTX 1060 or RX 580. *Estimated*, **not measured** on those cards; the RTX 5070 needs 2.1 ms for four times as many dots (4K, High). The author tools show the real figure.
 
 Mode C (VR) cannot run on those two cards: Sony's minimum for PSVR2 on a PC is a GTX 1650 or any newer NVIDIA card of the Turing generation or later, or a Radeon RX 5500 XT or RX 6500 XT or later; recommended RTX 3060 or RX 6600 XT.
 
 ## 10. Next steps
 
-1. The user's impressions and the GPU time on the RTX 5070.
-2. Phase 3: left and right eye from one snapshot, side by side and red/cyan, with real off-axis projection as in 2.3.
-3. Known gaps in phase 2: F12 pictures save the flat picture, not the HD-2D one; no overlay view against the original (F9 switches instead); combat effects such as impact light are not started; with the CRT filter on, HD-2D wins in the street and the filter is used in menus.
+1. Phase 3: left and right eye from one snapshot, side by side and red/cyan, with real off-axis projection as in 2.3.
+2. Known gaps in phase 2: F12 pictures save the flat picture, not the HD-2D one; no overlay view against the original (F9 switches instead); combat effects such as impact light are not started; with the CRT filter on, HD-2D wins in the street and the filter is used in menus.
 
 ## Sources
 

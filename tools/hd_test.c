@@ -54,7 +54,7 @@ int main(int argc, char **argv)
 {
     enum { OW = 1278, OH = 720 };                          /* three screen dots to one of the console's */
     static uint32_t got[OW * OH];
-    static const char *const LIGHT[] = { "", "afternoon", "golden", "overcast", "twilight", "night", "rain" }, *const LEVEL[] = { "low", "medium", "high", "ultra" };
+    static const char *const LIGHT[] = { "plain", "afternoon", "golden", "overcast", "twilight", "night", "rain" }, *const LEVEL[] = { "low", "medium", "high", "ultra" };
     if (argc != 2) return 2;
     s_folder = argv[1];
     SDL_SetMainReady();
@@ -66,7 +66,7 @@ int main(int argc, char **argv)
     if (!ren || SDL_GetRendererOutputSize(ren, &w, &h) || w != OW || h != OH) { fprintf(stderr, "window %dx%d: %s\n", w, h, SDL_GetError()); return 1; }
     for (int q = 0; q < 4; ++q) for (int l = 0; l < 7; ++l) {
         if (q != 1 && l != 0 && l != 6) continue;          /* every light once, every quality dry and wet */
-        RcrHdSettings set = { (RcrHdQuality)q, "", 1, true, true, true, false };
+        RcrHdSettings set = { (RcrHdQuality)q, "", 1, true, true, true, false, l & 1 };
         snprintf(set.light, sizeof set.light, "%s", LIGHT[l]);
         rcr_hd_set("rcr.hd2d", &set);
         street(rcr_hd_scene());
@@ -81,8 +81,10 @@ int main(int argc, char **argv)
         int off = 0;
         for (int y = 17 * 3; y < 23 * 3; ++y) for (int x = 101 * 3; x < 139 * 3; ++x)
             for (int c = 0; c < 24; c += 8) off += abs((int)(got[y * OW + x] >> c & 255) - (int)(0x30C040u >> c & 255)) > 3;
-        const bool ok = sum > 12 && sum < 230 && !off && !rcr_hd_faults();
-        printf("%s %s %s: brightness %.0f, %d wrong values in the bar, %u errors, %.1f ms\n", ok ? "PASS" : "FAIL", LEVEL[q], l ? LIGHT[l] : "place", sum, off, rcr_hd_faults(), rcr_hd_gpu_ms());
+        int lit = 0;                                       /* above and below the street: black, or scenery if asked for */
+        for (int x = 0; x < OW; ++x) lit += (got[5 * 3 * OW + x] & 0xFEFEFE) != 0, lit += (got[230 * 3 * OW + x] & 0xFEFEFE) != 0;
+        const bool ok = sum > 12 && sum < 230 && !off && (set.fill ? lit > OW : !lit) && !rcr_hd_faults();
+        printf("%s %s %s: brightness %.0f, %d wrong values in the words, %s, %u errors, %.1f ms\n", ok ? "PASS" : "FAIL", LEVEL[q], LIGHT[l], sum, off, lit ? "filled" : "black bars", rcr_hd_faults(), rcr_hd_gpu_ms());
         fflush(stdout);
         bad += !ok;
     }

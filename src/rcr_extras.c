@@ -31,7 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool s_clean, s_motion, s_lock, s_report, s_wide, s_bars, s_names, s_numbers, s_combo, s_ach, s_fit, s_hd;
+static bool s_clean, s_motion, s_lock, s_report, s_wide, s_bars, s_names, s_numbers, s_combo, s_ach, s_fit, s_hd, s_weather;
 
 static double s_pixel = 1;      /* how wide a dot is on the chosen television */
 
@@ -46,7 +46,7 @@ static void settle(void)
 }
 static void reset_mods(void)
 {
-    s_clean = s_motion = s_lock = s_bars = s_names = s_numbers = s_combo = s_ach = s_hd = false;
+    s_clean = s_motion = s_lock = s_bars = s_names = s_numbers = s_combo = s_ach = s_hd = s_weather = false;
     rcr_hd_set(NULL, NULL);
     rcr_rules_reset();
     if (s_wide) rcr_rules_view(256);
@@ -96,19 +96,22 @@ static void widescreen(void *c, bool on, const char *aspect)
     settle();
 }
 
-static void on_hd(void)
+static void set_hd(void)
 {
     char v[24];
     RcrHdSettings h = { HD_AUTO, "", 1, yes("rcr.hd2d", "hd2d", "bloom", true), yes("rcr.hd2d", "hd2d", "blur", true),
-                        yes("rcr.hd2d", "hd2d", "air", true), yes("rcr.hd2d", "hd2d", "live", false) };
+                        yes("rcr.hd2d", "hd2d", "air", true), yes("rcr.hd2d", "hd2d", "live", false), yes("rcr.hd2d", "hd2d", "fill", false) };
     if (nes_mod_option_value("rcr.hd2d", "hd2d", "quality", v, sizeof v))
         h.quality = !strcmp(v, "low") ? HD_LOW : !strcmp(v, "medium") ? HD_MEDIUM : !strcmp(v, "high") ? HD_HIGH : !strcmp(v, "ultra") ? HD_ULTRA : HD_AUTO;
-    if (nes_mod_option_value("rcr.hd2d", "hd2d", "light", v, sizeof v) && strcmp(v, "place")) snprintf(h.light, sizeof h.light, "%s", v);
+    if (!s_weather) strcpy(h.light, "plain");              /* daylight and the game's own sky */
+    else if (!nes_mod_option_value("rcr.hd2d", "weather", "light", v, sizeof v)) strcpy(h.light, "golden");
+    else if (strcmp(v, "place")) snprintf(h.light, sizeof h.light, "%s", v);
     if (nes_mod_option_value("rcr.hd2d", "hd2d", "depth", v, sizeof v)) h.depth = !strcmp(v, "none") ? 0 : !strcmp(v, "strong") ? 1.8f : 1;
-    s_hd = true;
     rcr_hd_set("rcr.hd2d", &h);
     settle();
 }
+static void on_hd(void) { s_hd = true; set_hd(); }
+static void on_weather(void) { s_weather = true; if (s_hd) set_hd(); }     /* whichever of the two comes first */
 static void on_lock(void) { s_lock = true; }
 static void on_crt(void)
 {
@@ -146,6 +149,7 @@ NES_MOD_CONSTRUCTOR(register_rcr_mods)
         !nes_mod_register_activation_plugin("rcr.display-lock", on_lock) ||
         !nes_mod_register_activation_plugin("rcr.crt", on_crt) ||
         !nes_mod_register_activation_plugin("rcr.hd2d", on_hd) ||
+        !nes_mod_register_activation_plugin("rcr.hd2d.weather", on_weather) ||
         !nes_mod_register_activation_plugin("rcr.hp-bars", on_bars) ||
         !nes_mod_register_activation_plugin("rcr.damage-numbers", on_numbers) ||
         !nes_mod_register_activation_plugin("rcr.combo", on_combo) ||

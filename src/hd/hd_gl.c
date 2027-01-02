@@ -14,7 +14,7 @@
 #include <string.h>
 
 static RcrHdScene    s_scene;
-static RcrHdSettings s_set = { HD_HIGH, "", 1, true, true, true, false };
+static RcrHdSettings s_set = { HD_HIGH, "", 1, true, true, true, false, false };
 static char          s_package[40];
 static bool          s_on, s_look_back;      /* F9: the original for a while */
 static int           s_level = HD_HIGH;       /* the quality in use */
@@ -42,7 +42,7 @@ float rcr_hd_picture_x(const RcrHdScene *s, float x, float z)
 typedef struct {
     float sun[2], sun_color[3], sky_color[3], bounce[3], sky_top[3], sky_low[3], cloud_color[3], fog_color[3], tint[3], fog[3];
     float clouds, stars, glow, air, bloom, exposure, saturation, contrast, vignette, lamps, glass, leaves, motes, wet, rain,
-          shadow_soft, shadow, rim, shade, windows;
+          shadow_soft, shadow, rim, shade, windows, own_sky;
 } Light;
 static Light s_light;
 
@@ -56,6 +56,7 @@ static void read_light(const char *name)
         { "sun", offsetof(Light, sun), 2 }, THREE(sun_color), THREE(sky_color), THREE(bounce), THREE(sky_top), THREE(sky_low), THREE(cloud_color),
         THREE(fog_color), THREE(tint), THREE(fog), ONE(clouds), ONE(stars), ONE(glow), ONE(air), ONE(bloom), ONE(exposure), ONE(saturation),
         ONE(contrast), ONE(vignette), ONE(lamps), ONE(glass), ONE(leaves), ONE(motes), ONE(wet), ONE(rain), ONE(shadow_soft), ONE(shadow), ONE(rim), ONE(shade), ONE(windows),
+        ONE(own_sky),
     };
     char *text = hd_read_text(s_package, "lights.txt"), want[32];
     snprintf(want, sizeof want, "[%s]", name[0] ? name : "afternoon");
@@ -104,7 +105,7 @@ void rcr_hd_set(const char *package, const RcrHdSettings *settings)
     X(const GLubyte *, GetString, (GLenum)) X(void, GetIntegerv, (GLenum, GLint *)) X(GLenum, GetError, (void)) \
     X(void, Enable, (GLenum)) X(void, Disable, (GLenum)) X(void, DepthFunc, (GLenum)) X(void, DepthMask, (GLboolean)) X(void, CullFace, (GLenum)) \
     X(void, BlendFunc, (GLenum, GLenum)) X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) X(void, Clear, (GLbitfield)) \
-    X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) X(void, PolygonMode, (GLenum, GLenum)) X(void, PolygonOffset, (GLfloat, GLfloat)) \
+    X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) X(void, Scissor, (GLint, GLint, GLsizei, GLsizei)) X(void, PolygonMode, (GLenum, GLenum)) X(void, PolygonOffset, (GLfloat, GLfloat)) \
     X(void, PixelStorei, (GLenum, GLint)) X(void, ActiveTexture, (GLenum)) X(void, BindTexture, (GLenum, GLuint)) \
     X(void, GenTextures, (GLsizei, GLuint *)) X(void, DeleteTextures, (GLsizei, const GLuint *)) X(void, TexParameteri, (GLenum, GLenum, GLint)) \
     X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *)) \
@@ -603,6 +604,11 @@ static void draw_sky(int pass)
     float c[4][3];
     const float shown = s_place.described ? f.fade : 0;    /* elsewhere the console's own painted sky is used, and nothing is beside the street */
     for (int i = 0; i < 3; ++i) { c[0][i] = l->sky_top[i] * shown; c[1][i] = l->sky_low[i] * shown; c[2][i] = l->sun_color[i] * shown; c[3][i] = l->cloud_color[i] * shown; }
+    const int own = l->own_sky > 0 && s_place.described ? s_place.skies : 0;
+    float line[HD_SKY][3];
+    for (int i = 0; i < own; ++i) for (int k = 0; k < 3; ++k) line[i][k] = linear(s_scene.color[s_place.sky[i]] >> (16 - 8 * k));
+    if (own) g.Uniform3fv(at("own"), own, line[0]);
+    seti("owns", own);
     set3("sky_top", c[0]); set3("sky_low", c[1]); set3("sun_color", c[2]); set3("cloud_color", c[3]);
     set3("sun_dir", f.sun);
     set4("sky", l->clouds, l->stars * shown, 72, l->glow);
@@ -684,12 +690,16 @@ static void paint(int left, int below, int aw, int ah, int ow, int oh)
         g.BindFramebuffer(GL_FRAMEBUFFER, pass == 2 ? g.mirror.frame : v->samples ? g.many_frame : g.scene.frame);
         g.Viewport(0, 0, pass == 2 ? g.mirror.w : w, pass == 2 ? g.mirror.h : h);
         g.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        const bool bars = !pass && !s_set.fill;            /* the scenery ends where the console's does; people may reach over */
+        const int bar_low = h * (HD_LINES - HD_ROOM_TOP - HD_ROOM_H) / HD_LINES, bar_high = h * (HD_LINES - HD_ROOM_TOP) / HD_LINES;
+        if (bars) { g.Scissor(0, bar_low, w, bar_high - bar_low); g.Enable(GL_SCISSOR_TEST); }
         g.Disable(GL_DEPTH_TEST);
         draw_sky(pass);
         g.Enable(GL_DEPTH_TEST);
         if (s_show == 6 && !pass) g.PolygonMode(GL_FRONT_AND_BACK, GL_LINE);
         draw_street(P_SCENE, pass);
         g.PolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        g.Disable(GL_SCISSOR_TEST);
         g.Enable(GL_BLEND);
         g.BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         g.DepthFunc(pass == 2 ? GL_LEQUAL : GL_ALWAYS);    /* the console never hides people behind the street on its own account */
@@ -698,6 +708,7 @@ static void paint(int left, int below, int aw, int ah, int ow, int oh)
         const float drops = s_level == HD_LOW ? 220 : 520;
         if (!pass && s_set.air && l->motes + l->leaves + l->rain > 0) {
             g.DepthMask(GL_FALSE);
+            if (bars) g.Enable(GL_SCISSOR_TEST);
             use(P_MOTES);
             common_view();
             common_light();
@@ -707,6 +718,7 @@ static void paint(int left, int below, int aw, int ah, int ow, int oh)
             set1("drops", l->rain * drops);
             g.BindVertexArray(g.empty);
             g.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)(l->motes + l->leaves + l->rain * drops));
+            g.Disable(GL_SCISSOR_TEST);
             g.DepthMask(GL_TRUE);
         }
         g.Disable(GL_BLEND);
@@ -785,7 +797,8 @@ static void paint(int left, int below, int aw, int ah, int ow, int oh)
     set4("grade", l->exposure, l->saturation, l->contrast, l->vignette);
     static float dark;                                     /* comes and goes with the words */
     dark += ((s_scene.message ? 0.80f : 0.0f) - dark) * 0.2f;
-    set2("dark", 0.62f, dark);
+    set2("dark", s_set.fill ? 0.62f : 0, s_set.fill ? dark : 0);
+    set2("field", s_set.fill ? 0 : HD_ROOM_TOP, s_set.fill ? HD_LINES : HD_ROOM_TOP + HD_ROOM_H);
     seti("show", s_show);
     g.DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }

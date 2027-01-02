@@ -37,8 +37,10 @@ SETTINGS (launcher: Mods, or while playing: Esc; changes apply at once)
     HD-2D                    off  Work in progress. The street as a lit stage with
                                   real depth, shadows and haze. Only the picture
                                   changes. F9 compares it with the original.
-                                  Six times of day; quality from Low to Ultra, or
-                                  Automatic, which steps down if your card needs it.
+                                  Quality from Low to Ultra, or Automatic, which
+                                  steps down if your card needs it.
+    HD-2D: time of day       off  Not in the original: golden hour, twilight, night,
+      and weather                 rain and more. Off: the game's own sky and colours.
     No flicker, 60 FPS motion, Lock to display, Reduce slowdown   on
   Fight
     Enemy HP bars            on   With his name and gang above. A dark red,

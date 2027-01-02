@@ -32,9 +32,10 @@ typedef struct {
 typedef enum { HD_LOW, HD_MEDIUM, HD_HIGH, HD_ULTRA, HD_AUTO } RcrHdQuality;
 typedef struct {
     RcrHdQuality quality;
-    char  light[24];                         /* a section of lights.txt, or "" for the place's own */
+    char  light[24];                         /* a section of lights.txt ("plain": as in the game), or "" for the place's own */
     float depth;                             /* 0 flat as on the console .. 1 as designed .. 2 */
     bool  bloom, blur, air, live;            /* live: read the description files again when they change */
+    bool  fill;                              /* scenery where the console has its black bars */
 } RcrHdSettings;
 
 void        rcr_hd_set(const char *package, const RcrHdSettings *settings);     /* NULL package: off */
@@ -52,7 +53,7 @@ unsigned    rcr_hd_faults(void);             /* errors from OpenGL so far */
 bool        rcr_hd_option(const char *name, const char *value);
 
 /* ---- hd_place.c: geometry from the cartridge and the description files ---- */
-enum { HD_MARGIN = 64, HD_CANVAS_W = HD_ROOM_W + 2 * HD_MARGIN, HD_MATERIALS = 16, HD_LAMPS = 8 };
+enum { HD_MARGIN = 64, HD_CANVAS_W = HD_ROOM_W + 2 * HD_MARGIN, HD_MATERIALS = 16, HD_SKY = 48, HD_LAMPS = 8 };
 typedef struct { float x, h, z, u, v; int8_t normal[3]; uint8_t material; } HdVertex;
 typedef struct { float x, h, z, r, g, b, reach; } HdLamp;
 typedef struct { char name[16]; float grain, grain_size, bevel, gloss, pattern, glow, sway, soft; } HdMaterial;
@@ -65,6 +66,8 @@ typedef struct {
     HdLamp   lamp[HD_LAMPS];
     int      lamps;
     char     light[24];
+    int      skies;                          /* lines of the game's own sky from HD_ROOM_TOP on, as colour indices */
+    uint8_t  sky[HD_SKY];
     float    road;                           /* a kerb at this depth and a road before it; 0: none */
     HdMaterial material[HD_MATERIALS];
     int      materials;

@@ -24,6 +24,18 @@ requires = ["rcr.picture/clean-sprites"]
 feature = "hd2d"
 id = "rcr.hd2d"
 
+[[feature]]
+id = "weather"
+name = "HD-2D: time of day and weather"
+description = "Not in the original game: golden hour, twilight, night, rain and more, for the HD-2D picture. Switched off, HD-2D keeps the game's own sky and colours."
+group = "Display"
+default_enabled = false
+requires = ["rcr.hd2d/hd2d"]
+
+[[plugin]]
+feature = "weather"
+id = "rcr.hd2d.weather"
+
 [[option]]
 feature = "hd2d"
 id = "quality"
@@ -45,34 +57,6 @@ label = "High"
 [[option.choice]]
 value = "ultra"
 label = "Ultra"
-
-[[option]]
-feature = "hd2d"
-id = "light"
-label = "Time of day"
-type = "choice"
-default = "place"
-[[option.choice]]
-value = "place"
-label = "Each place its own"
-[[option.choice]]
-value = "afternoon"
-label = "Afternoon"
-[[option.choice]]
-value = "golden"
-label = "Golden hour"
-[[option.choice]]
-value = "overcast"
-label = "Overcast"
-[[option.choice]]
-value = "twilight"
-label = "Twilight"
-[[option.choice]]
-value = "night"
-label = "Night"
-[[option.choice]]
-value = "rain"
-label = "Rain"
 
 [[option]]
 feature = "hd2d"
@@ -107,9 +91,16 @@ default = true
 [[option]]
 feature = "hd2d"
 id = "air"
-label = "Dust, leaves and light in the air"
+label = "Dust and light in the air"
 type = "boolean"
 default = true
+
+[[option]]
+feature = "hd2d"
+id = "fill"
+label = "Fill the black bars with scenery (experimental)"
+type = "boolean"
+default = false
 
 [[option]]
 feature = "hd2d"
@@ -117,3 +108,31 @@ id = "live"
 label = "Author tools: F10 views, timings, reload files"
 type = "boolean"
 default = false
+
+[[option]]
+feature = "weather"
+id = "light"
+label = "What it looks like"
+type = "choice"
+default = "golden"
+[[option.choice]]
+value = "afternoon"
+label = "Afternoon"
+[[option.choice]]
+value = "golden"
+label = "Golden hour"
+[[option.choice]]
+value = "overcast"
+label = "Overcast"
+[[option.choice]]
+value = "twilight"
+label = "Twilight"
+[[option.choice]]
+value = "night"
+label = "Night"
+[[option.choice]]
+value = "rain"
+label = "Rain"
+[[option.choice]]
+value = "place"
+label = "Each place its own"

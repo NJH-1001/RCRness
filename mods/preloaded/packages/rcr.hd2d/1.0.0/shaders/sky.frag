@@ -2,6 +2,8 @@ in vec2 uv;
 uniform vec3 sky_top, sky_low, sun_color, sun_dir, cloud_color;
 uniform vec4 sky;                 // amount of cloud, stars, where the horizon is (line), glow
 uniform int pass;
+uniform int owns;                 // the game's own sky, line by line from line 32; 0: the painted one
+uniform vec3 own[48];
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 surface;
 void main() {
@@ -10,6 +12,11 @@ void main() {
     float up = clamp((sky.z - line) / sky.z, 0.0, 1.0);
     float wide = view.x * 0.12 * view.z + uv.x * view.y;                    // it hardly moves with the street
     vec3 c = mix(sky_low, sky_top, pow(up, 0.75));
+    if (owns > 0) {
+        color = vec4(own[clamp(int(floor(line)) - 32, 0, owns - 1)] * mix(1.03, 0.86, up), 1.0);
+        surface = vec4(0.5, 0.5, 0.0, 0.0);
+        return;
+    }
     float side = uv.x * 2.0 - 1.0, sun_side = sign(sun_dir.x);
     c += sun_color * sky.w * exp(-up * 3.2) * (0.35 + 0.65 * clamp(side * sun_side * 0.5 + 0.5, 0.0, 1.0));
     // clouds made of dots, like everything else

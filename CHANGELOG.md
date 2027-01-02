@@ -2,7 +2,7 @@
 
 ## Unreleased (branch `hd2d`)
 
-- **HD-2D** (Mods, off by default, work in progress): the street as a lit stage with real depth, shadows, haze, glow and six times of day, drawn from your own cartridge. The street before CrossTown High is worked out by hand, the other places use a simpler automatic version. Only the picture changes: the game plays exactly the same. F9 compares it with the original. Needs OpenGL 3.3. See `docs/HD2D.md`.
+- **HD-2D** (Mods, off by default, work in progress): the street as a lit stage with real depth, shadows, haze and glow, drawn from your own cartridge, with the game's own sky, colours and black bars. Time of day and weather (golden hour, twilight, night, rain and more) are a mod of their own, off by default. The street before CrossTown High is worked out by hand, the other places use a simpler automatic version. Only the picture changes: the game plays exactly the same. F9 compares it with the original. Needs OpenGL 3.3. See `docs/HD2D.md`.
 
 ## 0.2.2
 
