@@ -95,7 +95,7 @@ static void surfaces_from_boxes(int area, int room_width)
                 continue;
             }
             if (b->near_z < z && s >= b->near_z && s - b->near_z <= b->top && inside(b, (float)x, (float)b->near_z)) {
-                z = b->near_z; d = (Dot){ FRONT, (uint8_t)(b->open ? 2 : 3 + i), 0, 0, (int16_t)b->near_z };
+                z = b->near_z; d = (Dot){ FRONT, (uint8_t)(3 + i), 0, 0, (int16_t)b->near_z };
             }
             const int t = s - b->top;
             if (!b->open && t < z && t >= b->near_z && t <= b->far_z && inside(b, (float)x, (float)t)) {
@@ -341,7 +341,8 @@ static void build_mesh(HdPlace *p)
         while (c1 < w && !done[l][c1] && alike(d, &s_dot[l][c1])) ++c1;
         for (bool whole = true; l1 < LINES; ++l1) {
             for (int i = c; i < c1 && whole; ++i) whole = !done[l1][i] && alike(d, &s_dot[l1][i]);
-            if (!whole) break;
+            /* lying surfaces in strips: the way into the picture is not straight on the screen, least of all at depth 113 */
+            if (!whole || (d->kind == FLOOR && (l1 % 8 == 0 || depth_at(d, l1 * 2) == 113))) break;
         }
         for (int j = l; j < l1; ++j) memset(&done[j][c], 1, (size_t)(c1 - c));
         face(p, d, c, c1, l, l1, (float)c, (float)c1);

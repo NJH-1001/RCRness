@@ -202,6 +202,7 @@ Settled: first place 00. The user has an RTX 5070; mode B must also be playable 
 - **Phase 2, after the user's first try** (RTX 5070, 3840 x 2160, High: **2.1 ms** a picture; full screen works; likes the look):
   - The console's black bars are back. Filling them with made-up scenery looked wrong to the user; it stays as an option, off. Only scenery stops at the bars: somebody jumping high still shows over them, as in the original.
   - Time of day and weather are a mod of their own (`weather`), off by default. Without it the light is `[plain]` in `lights.txt`: daylight, no clouds, leaves or weather, and the game's own sky colours line by line.
+  - Automatic places: thin cracks in the ground and between neighbouring buildings closed. Lying surfaces are cut into strips of 8 lines (the way into the picture is not straight on the screen), and every building is a layer of its own. All 78 saved spots were scanned for holes: none.
 - **Phase 2, first version:** renderer, description files, settings, author tools. What was checked:
   - *Game unaffected:* complete saved machine state (processor, memory, video, sound) compared every 30 frames over 900 frames of an automatic two-player fight: identical with HD-2D off, on (low) and on (medium, rain, strong depth).
   - *Original mode unaffected:* 40 pictures each in widescreen and 4:3, identical to 0.2.2.
